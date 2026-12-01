@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -23,6 +23,29 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 10_000, refetchOnWindowFocus: true } },
+});
+
+// Red de seguridad: ante un error de render mostramos una pantalla amable (no un blanco).
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={eb.root}>
+      <Text style={eb.title}>Algo salió mal</Text>
+      <Text style={eb.msg}>Tuvimos un problema al mostrar esta pantalla. Probá de nuevo.</Text>
+      <Pressable onPress={retry} style={eb.btn}>
+        <Text style={eb.btnText}>Reintentar</Text>
+      </Pressable>
+      {__DEV__ ? <Text style={eb.dev}>{error.message}</Text> : null}
+    </View>
+  );
+}
+
+const eb = StyleSheet.create({
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg, gap: 10 },
+  title: { fontSize: 20, fontWeight: '800', color: colors.text },
+  msg: { fontSize: 15, color: colors.muted, textAlign: 'center', maxWidth: 300 },
+  btn: { marginTop: 12, backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 },
+  btnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  dev: { marginTop: 16, fontSize: 12, color: colors.danger, textAlign: 'center' },
 });
 
 function Navigator() {
@@ -68,7 +91,7 @@ function Navigator() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Montserrat_400Regular,
     Montserrat_500Medium,
     Montserrat_600SemiBold,
@@ -77,11 +100,14 @@ export default function RootLayout() {
     Montserrat_900Black,
   });
 
-  useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsLoaded]);
+  const ready = fontsLoaded || !!fontError;
 
-  if (!fontsLoaded) return null;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  // No bloqueamos la app si las fuentes fallan (evita pantalla en blanco en web).
+  if (!ready) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
