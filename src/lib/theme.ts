@@ -1,31 +1,39 @@
-// Identidad Nueva ZEC Rafaela.
-// Raíz: identidad pública de Rafaela (violeta + amarillo, tipografía Montserrat).
-// Motivo propio: la pintura del número en el CORDÓN. Amarillo = pintura; violeta = marca.
+// Identidad Nueva ZEC Rafaela — alineada a la marca oficial del Gobierno de Rafaela:
+// amarillo #FBB600, gris carbón del wordmark, y los colores del isotipo (teal, verde, rojo, azul).
+// Estrategia: carbón como color de marca (superficies/CTA, alto contraste), amarillo como
+// acento vivo (como el ícono de Rafaela), blanco para tarjetas. Motivo propio: el nº pintado en el cordón.
 export const colors = {
-  primary: '#8E2E86', // violeta Rafaela
-  primaryDark: '#4A1A47',
-  primarySoft: '#F3E7F2',
-  accent: '#F7B500', // amarillo "pintura de cordón" (texto OSCURO encima)
+  primary: '#2E2B2E', // gris carbón (wordmark Rafaela)
+  primaryDark: '#1A181A',
+  primarySoft: '#F0EDEA',
+  accent: '#FBB600', // amarillo Rafaela (texto OSCURO encima)
   accentSoft: '#FFF3CF',
-  onAccent: '#2A2530',
-  asphalt: '#2A2530', // asfalto cálido (near-black con tinte violeta)
-  concrete: '#E8E3DE', // concreto del cordón
+  onAccent: '#2A2520',
+  asphalt: '#2A2530',
+  concrete: '#E8E3DE',
   concreteDark: '#CFC8C1',
-  bg: '#FBF9FB',
+  bg: '#F8F6F2', // blanco cálido
   card: '#FFFFFF',
-  text: '#241F28',
-  muted: '#6B6472',
-  border: '#ECE6EC',
-  success: '#1B8F6A',
-  successSoft: '#E4F6EF',
-  danger: '#C93B45',
-  dangerSoft: '#FCE9EA',
+  text: '#2E2B2E',
+  muted: '#6E6A66',
+  border: '#EAE5DF',
+  success: '#2E9E4B', // verde del isotipo
+  successSoft: '#E6F5E9',
+  danger: '#EF5342', // rojo del isotipo
+  dangerSoft: '#FDEBE9',
   white: '#FFFFFF',
+  // Acentos del isotipo de Rafaela
+  teal: '#0E6E7E',
+  blue: '#00598C',
+  petalYellow: '#F4C20D',
+  petalGreen: '#2E9E4B',
+  petalRed: '#EF5342',
 };
 
 export const gradients = {
-  pass: ['#A6379C', '#8E2E86', '#5E2459'] as const,
+  pass: ['#3A3540', '#2A2530', '#1A181A'] as const, // credencial carbón
   asphalt: ['#35303C', '#2A2530'] as const,
+  amber: ['#FFC62E', '#FBB600'] as const,
 };
 
 export const radius = { sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };

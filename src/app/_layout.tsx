@@ -82,6 +82,7 @@ function Navigator() {
         <Stack.Screen name="vehicles" />
         <Stack.Screen name="account" />
         <Stack.Screen name="inspector" />
+        <Stack.Screen name="admin" />
       </Stack.Protected>
 
       <Stack.Screen name="auth-callback" />

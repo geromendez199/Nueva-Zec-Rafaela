@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Button, Header, Screen, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { useReportInfraction } from '@/lib/queries';
 import { isValidPlate, normalizePlate, formatTime } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
 
@@ -14,10 +15,14 @@ export default function Inspector() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [obs, setObs] = useState('');
+  const [reported, setReported] = useState(false);
+  const report = useReportInfraction();
+
+  const reset = () => { setResult(null); setReported(false); setObs(''); setError(null); };
 
   const check = async () => {
-    setError(null);
-    setResult(null);
+    setError(null); setResult(null); setReported(false);
     if (!isValidPlate(plate)) return setError('Patente inválida');
     setLoading(true);
     try {
@@ -34,14 +39,24 @@ export default function Inspector() {
     }
   };
 
+  const submitInfraction = () => {
+    report.mutate(
+      { plate: result!.plate, boxCode: result!.box_code ?? undefined, observations: obs.trim() || undefined },
+      {
+        onSuccess: () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); setReported(true); },
+        onError: (e) => Alert.alert('No se pudo registrar', e.message),
+      }
+    );
+  };
+
   return (
     <Screen>
-      <Header title="Modo inspector" />
+      <Header title="Verificación" />
       <View style={s.body}>
         <Txt style={s.help}>Ingresá una patente para verificar si tiene estacionamiento vigente.</Txt>
         <TextInput
           value={plate}
-          onChangeText={(v) => { setPlate(normalizePlate(v)); setResult(null); }}
+          onChangeText={(v) => { setPlate(normalizePlate(v)); reset(); }}
           autoCapitalize="characters"
           autoCorrect={false}
           placeholder="AB123CD"
@@ -55,9 +70,9 @@ export default function Inspector() {
 
         {result && (
           <View style={[s.result, result.active ? s.ok : s.no]}>
-            <Ionicons name={result.active ? 'checkmark-circle' : 'close-circle'} size={56} color={result.active ? colors.success : colors.danger} />
+            <Ionicons name={result.active ? 'checkmark-circle' : 'alert-circle'} size={52} color={result.active ? colors.success : colors.danger} />
             <Txt weight="black" style={[s.resultTitle, { color: result.active ? colors.success : colors.danger }]}>
-              {result.active ? 'VIGENTE' : 'SIN ESTACIONAMIENTO'}
+              {result.active ? 'ESTÁ PAGANDO' : 'NO ESTÁ PAGANDO'}
             </Txt>
             <Txt weight="bold" style={s.resultPlate}>{result.plate}</Txt>
             {result.active && (
@@ -66,6 +81,31 @@ export default function Inspector() {
                 {result.auto_end_at ? ` · corta ${formatTime(result.auto_end_at)}` : ''}
               </Txt>
             )}
+          </View>
+        )}
+
+        {/* Registrar infracción cuando no paga */}
+        {result && !result.active && !reported && (
+          <View style={s.form}>
+            <Txt weight="bold" style={s.formTitle}>Registrar infracción</Txt>
+            <TextInput
+              value={obs}
+              onChangeText={setObs}
+              placeholder="Observaciones (opcional): lugar, detalle del vehículo…"
+              placeholderTextColor={colors.muted}
+              style={s.obs}
+              multiline
+            />
+            <Button label="Registrar auto sin pago" variant="danger" icon="document-text-outline" onPress={submitInfraction} loading={report.isPending} />
+          </View>
+        )}
+
+        {reported && (
+          <View style={s.done}>
+            <Ionicons name="checkmark-done-circle" size={24} color={colors.success} />
+            <Txt weight="semibold" style={{ color: colors.success, flex: 1 }}>
+              Infracción registrada. Queda en el panel para enviar a los guardas municipales.
+            </Txt>
           </View>
         )}
       </View>
@@ -84,4 +124,8 @@ const s = StyleSheet.create({
   resultTitle: { fontSize: 22, marginTop: space.sm, letterSpacing: 1 },
   resultPlate: { fontSize: 20, marginTop: space.sm, letterSpacing: 2 },
   resultMeta: { color: colors.muted, marginTop: space.sm, textAlign: 'center' },
+  form: { marginTop: space.md, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.md },
+  formTitle: { fontSize: 16, marginBottom: space.sm },
+  obs: { minHeight: 80, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: 12, fontSize: 15, fontFamily: font.regular, color: colors.text, textAlignVertical: 'top', marginBottom: space.md },
+  done: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.successSoft, borderRadius: radius.md, padding: space.md, marginTop: space.md },
 });

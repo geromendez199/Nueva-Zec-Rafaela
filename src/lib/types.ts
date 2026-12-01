@@ -40,6 +40,25 @@ export type ParkingSession = {
   charged_cents: number;
 };
 
+export type Infraction = {
+  id: string;
+  plate: string;
+  box_code: string | null;
+  observations: string | null;
+  had_active_session: boolean;
+  status: 'pendiente' | 'enviada' | 'anulada';
+  created_at: string;
+  inspector_name?: string;
+};
+
+export type AdminUser = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: 'user' | 'inspector' | 'admin';
+  created_at: string;
+};
+
 export type AppConfig = {
   price_per_hour_cents: number;
   min_balance_to_start_cents: number;

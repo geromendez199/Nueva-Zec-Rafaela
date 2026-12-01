@@ -218,6 +218,70 @@ export function useSetAutoEnd() {
   });
 }
 
+// ───────────── Inspector / Admin ─────────────
+
+export function useReportInfraction() {
+  return useMutation({
+    mutationFn: async (args: { plate: string; boxCode?: string; observations?: string }) => {
+      const { error } = await supabase.rpc('report_infraction', {
+        p_plate: args.plate,
+        p_box_code: args.boxCode ?? null,
+        p_observations: args.observations ?? null,
+      });
+      if (error) throw new Error(error.message);
+    },
+  });
+}
+
+export function useAdminUsers() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: ['admin-users', uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_list_users');
+      if (error) throw new Error(error.message);
+      return (data ?? []) as import('./types').AdminUser[];
+    },
+  });
+}
+
+export function useSetRole() {
+  const qc = useQueryClient();
+  const uid = useUid();
+  return useMutation({
+    mutationFn: async (args: { email: string; role: 'user' | 'inspector' | 'admin' }) => {
+      const { error } = await supabase.rpc('admin_set_role', { p_email: args.email, p_role: args.role });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-users', uid] }),
+  });
+}
+
+export function useAdminInfractions(status?: string) {
+  const uid = useUid();
+  return useQuery({
+    queryKey: ['admin-infractions', uid, status ?? 'all'],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_list_infractions', { p_status: status ?? null });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as import('./types').Infraction[];
+    },
+  });
+}
+
+export function useUpdateInfractionStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { id: string; status: 'pendiente' | 'enviada' | 'anulada' }) => {
+      const { error } = await supabase.from('infractions').update({ status: args.status }).eq('id', args.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-infractions'] }),
+  });
+}
+
 export async function createTopup(amountCents: number): Promise<string> {
   const { data, error } = await supabase.functions.invoke('create-topup', { body: { amount_cents: amountCents } });
   if (error) throw new Error('No se pudo iniciar el pago. Probá de nuevo.');

@@ -15,6 +15,7 @@ type AuthContextValue = {
   appleAvailable: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -83,14 +84,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const signInWithEmail = useCallback(async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw new Error('Email o contraseña incorrectos');
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     queryClient.clear();
   }, [queryClient]);
 
   const value = useMemo(
-    () => ({ session, loading, appleAvailable, signInWithGoogle, signInWithApple, signOut }),
-    [session, loading, appleAvailable, signInWithGoogle, signInWithApple, signOut]
+    () => ({ session, loading, appleAvailable, signInWithGoogle, signInWithApple, signInWithEmail, signOut }),
+    [session, loading, appleAvailable, signInWithGoogle, signInWithApple, signInWithEmail, signOut]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
