@@ -56,12 +56,13 @@ y sesiones de estacionamiento. Toda la lógica de dinero vive en funciones
 
 ### Configurar la tarifa real
 
-La tarifa está en la tabla `app_config` (valores **placeholder**). Cargá la de la ordenanza:
+La tarifa está en la tabla `app_config`. Valor actual (tarifa oficial de Rafaela,
+**$581,68/hora**, cobrada fraccionada por minuto = ~$9,69/min; 30 min = $290,84, 60 min = $581,68):
 
 ```sql
 update public.app_config set
-  price_per_hour_cents = 100000,   -- $1000/h (ejemplo)
-  min_balance_to_start_cents = 5000,
+  price_per_hour_cents = 58168,         -- $581,68/h
+  min_balance_to_start_cents = 10000,   -- $100
   auto_end_minutes = 60;
 ```
 

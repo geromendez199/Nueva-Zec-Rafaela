@@ -7,8 +7,8 @@ create extension if not exists pgcrypto;
 -- ───────────────────────── Configuración de tarifa ─────────────────────────
 create table public.app_config (
   id                    int primary key default 1 check (id = 1),
-  price_per_hour_cents  int  not null default 100000,   -- PLACEHOLDER: $1000/h. Cargar la tarifa real de la ordenanza.
-  min_balance_to_start_cents int not null default 5000, -- saldo mínimo para empezar a estacionar
+  price_per_hour_cents  int  not null default 58168,    -- $581,68/h (tarifa oficial Rafaela), fraccionada por minuto
+  min_balance_to_start_cents int not null default 10000, -- $100 mínimo para empezar a estacionar
   max_session_minutes   int  not null default 720,      -- corte de seguridad (12 h)
   min_topup_cents       int  not null default 50000,    -- $500
   max_topup_cents       int  not null default 5000000,  -- $50.000
