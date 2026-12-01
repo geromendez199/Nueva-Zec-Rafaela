@@ -271,6 +271,45 @@ export function useAdminInfractions(status?: string) {
   });
 }
 
+export function useAdminVerifiers() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: ['admin-verifiers', uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_list_verifiers');
+      if (error) throw new Error(error.message);
+      return (data ?? []) as { id: string; full_name: string | null; access_code: string | null; created_at: string }[];
+    },
+  });
+}
+
+export function useCreateVerifier() {
+  const qc = useQueryClient();
+  const uid = useUid();
+  return useMutation({
+    mutationFn: async (fullName: string) => {
+      const { data, error } = await supabase.rpc('admin_create_verifier', { p_full_name: fullName });
+      if (error) throw new Error(error.message);
+      return data as string; // el código generado
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-verifiers', uid] }),
+  });
+}
+
+export function useRegenCode() {
+  const qc = useQueryClient();
+  const uid = useUid();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const { data, error } = await supabase.rpc('admin_regen_code', { p_user_id: userId });
+      if (error) throw new Error(error.message);
+      return data as string;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-verifiers', uid] }),
+  });
+}
+
 export function useUpdateInfractionStatus() {
   const qc = useQueryClient();
   return useMutation({

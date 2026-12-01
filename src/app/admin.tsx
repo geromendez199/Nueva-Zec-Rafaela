@@ -1,47 +1,95 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Header, Screen, Txt, PlateBadge } from '@/components/ui';
-import { useAdminInfractions, useAdminUsers, useSetRole, useUpdateInfractionStatus } from '@/lib/queries';
+import { Card, Txt, PlateBadge } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import {
+  useAdminInfractions, useAdminVerifiers, useCreateVerifier, useProfile, useRegenCode, useUpdateInfractionStatus,
+} from '@/lib/queries';
 import { formatDateTime } from '@/lib/format';
-import { colors, radius, space } from '@/lib/theme';
-import type { AdminUser } from '@/lib/types';
-
-const ROLE_LABEL: Record<string, string> = { admin: 'Admin', inspector: 'Verificador', user: 'Vecino' };
-const ROLE_COLOR: Record<string, string> = { admin: colors.primary, inspector: colors.teal, user: colors.muted };
+import { colors, font, radius, space } from '@/lib/theme';
 
 export default function Admin() {
-  const [tab, setTab] = useState<'infracciones' | 'usuarios'>('infracciones');
+  const { session, loading } = useAuth();
+  const profile = useProfile();
+
+  if (loading || (session && profile.isLoading)) {
+    return <View style={s.center}><ActivityIndicator color={colors.primary} /></View>;
+  }
+  if (!session || profile.data?.role !== 'admin') return <AdminLogin signedButNotAdmin={!!session} />;
+  return <AdminPanel />;
+}
+
+function AdminLogin({ signedButNotAdmin }: { signedButNotAdmin: boolean }) {
+  const { signInWithEmail, signOut } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    try { await signInWithEmail(email, password); }
+    catch (e: any) { Alert.alert('No se pudo ingresar', e?.message ?? 'Revisá tus datos.'); }
+    finally { setBusy(false); }
+  };
+
   return (
-    <Screen scroll={false}>
-      <Header title="Panel administrador" />
+    <SafeAreaView style={s.loginRoot}>
+      <View style={s.loginBox}>
+        <Ionicons name="shield-half-outline" size={44} color={colors.accent} />
+        <Txt weight="black" style={s.loginTitle}>Panel administrador</Txt>
+        <Txt style={s.loginSub}>Nueva ZEC Rafaela</Txt>
+        {signedButNotAdmin ? (
+          <>
+            <Txt style={s.loginErr}>Esta cuenta no tiene acceso de administrador.</Txt>
+            <Pressable style={s.loginBtn} onPress={signOut}><Txt weight="bold" style={s.loginBtnText}>Cambiar de cuenta</Txt></Pressable>
+          </>
+        ) : (
+          <>
+            <TextInput value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={colors.muted} autoCapitalize="none" keyboardType="email-address" style={s.loginInput} />
+            <TextInput value={password} onChangeText={setPassword} placeholder="Contraseña" placeholderTextColor={colors.muted} secureTextEntry style={s.loginInput} />
+            <Pressable style={[s.loginBtn, { opacity: busy ? 0.5 : 1 }]} disabled={busy} onPress={submit}>
+              <Txt weight="bold" style={s.loginBtnText}>{busy ? 'Ingresando…' : 'Ingresar'}</Txt>
+            </Pressable>
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function AdminPanel() {
+  const { signOut } = useAuth();
+  const [tab, setTab] = useState<'infracciones' | 'verificadoras'>('infracciones');
+  return (
+    <SafeAreaView style={s.root} edges={['top']}>
+      <View style={s.head}>
+        <Txt weight="extrabold" style={s.headTitle}>Panel administrador</Txt>
+        <Pressable onPress={signOut} hitSlop={10} style={s.logout}><Ionicons name="log-out-outline" size={20} color={colors.danger} /></Pressable>
+      </View>
       <View style={s.tabs}>
-        {(['infracciones', 'usuarios'] as const).map((t) => (
+        {(['infracciones', 'verificadoras'] as const).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} style={[s.tab, tab === t && s.tabOn]}>
-            <Txt weight="bold" style={[s.tabText, tab === t && s.tabTextOn]}>
-              {t === 'infracciones' ? 'Infracciones' : 'Verificadores'}
-            </Txt>
+            <Txt weight="bold" style={[s.tabText, tab === t && s.tabTextOn]}>{t === 'infracciones' ? 'Infracciones' : 'Verificadoras'}</Txt>
           </Pressable>
         ))}
       </View>
-      {tab === 'infracciones' ? <Infracciones /> : <Usuarios />}
-    </Screen>
+      {tab === 'infracciones' ? <Infracciones /> : <Verificadoras />}
+    </SafeAreaView>
   );
 }
 
 function Infracciones() {
   const infractions = useAdminInfractions();
   const update = useUpdateInfractionStatus();
-
   if (infractions.isLoading) return <Loader />;
-
-  const markSent = (id: string) => update.mutate({ id, status: 'enviada' });
 
   return (
     <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
       {infractions.data?.length === 0 && <Empty icon="shield-checkmark-outline" text="No hay infracciones registradas." />}
       {infractions.data?.map((i) => (
-        <Card key={i.id} style={s.item}>
+        <Card key={i.id} style={{ gap: 6 }}>
           <View style={s.itemHead}>
             <PlateBadge plate={i.plate} small />
             <View style={[s.badge, i.status === 'enviada' ? s.badgeSent : i.status === 'anulada' ? s.badgeVoid : s.badgePend]}>
@@ -49,12 +97,12 @@ function Infracciones() {
             </View>
           </View>
           <Txt style={s.meta}>{formatDateTime(i.created_at)}{i.box_code ? ` · box ${i.box_code}` : ''}</Txt>
-          <Txt style={s.meta}>Verificó: {i.inspector_name ?? 'Inspector'}</Txt>
+          <Txt style={s.meta}>Verificó: {i.inspector_name ?? '—'}</Txt>
           {i.observations ? <Txt style={s.obs}>“{i.observations}”</Txt> : null}
-          {i.had_active_session ? <Txt style={s.warn}>⚠ Tenía sesión activa al registrarse</Txt> : null}
+          {i.had_active_session ? <Txt style={s.warnText}>⚠ Tenía sesión activa al registrarse</Txt> : null}
           {i.status === 'pendiente' && (
             <View style={s.actions}>
-              <Pressable style={s.actSent} onPress={() => markSent(i.id)}>
+              <Pressable style={s.actSent} onPress={() => update.mutate({ id: i.id, status: 'enviada' })}>
                 <Ionicons name="paper-plane-outline" size={16} color={colors.white} />
                 <Txt weight="bold" style={s.actSentText}>Marcar enviada a guardas</Txt>
               </Pressable>
@@ -69,34 +117,59 @@ function Infracciones() {
   );
 }
 
-function Usuarios() {
-  const users = useAdminUsers();
-  const setRole = useSetRole();
+function Verificadoras() {
+  const list = useAdminVerifiers();
+  const create = useCreateVerifier();
+  const regen = useRegenCode();
+  const [name, setName] = useState('');
 
-  if (users.isLoading) return <Loader />;
+  const copy = (code: string) => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(code).then(() => Alert.alert('Copiado', `Código ${code} copiado.`)).catch(() => {});
+    } else {
+      Alert.alert('Código de acceso', code);
+    }
+  };
 
-  const change = (u: AdminUser, role: 'user' | 'inspector' | 'admin') =>
-    setRole.mutate({ email: u.email, role }, { onError: (e) => Alert.alert('Error', e.message) });
+  const add = () => {
+    if (name.trim().length < 3) return Alert.alert('Nombre', 'Ingresá el nombre de la persona.');
+    create.mutate(name.trim(), {
+      onSuccess: (code) => { setName(''); Alert.alert('Verificadora creada', `Código: ${code}\n\nEntregáselo para que ingrese a la app.`); },
+      onError: (e) => Alert.alert('Error', e.message),
+    });
+  };
+
+  if (list.isLoading) return <Loader />;
 
   return (
     <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
-      <Txt style={s.hint}>Habilitá verificadores: tocá “Verificador” en la persona que controla los autos.</Txt>
-      {users.data?.map((u) => (
-        <Card key={u.id} style={s.userItem}>
+      <Card style={{ gap: space.sm }}>
+        <Txt weight="bold" style={{ fontSize: 16 }}>Habilitar persona verificadora</Txt>
+        <Txt style={s.meta}>Se genera un código de acceso. La persona ingresa a la app con ese código.</Txt>
+        <TextInput value={name} onChangeText={setName} placeholder="Nombre y apellido" placeholderTextColor={colors.muted} style={s.input} autoCapitalize="words" />
+        <Pressable style={[s.addBtn, { opacity: create.isPending ? 0.5 : 1 }]} disabled={create.isPending} onPress={add}>
+          <Ionicons name="add" size={18} color={colors.white} />
+          <Txt weight="bold" style={{ color: colors.white }}>Crear y generar código</Txt>
+        </Pressable>
+      </Card>
+
+      {list.data?.map((v) => (
+        <Card key={v.id} style={s.vItem}>
           <View style={{ flex: 1 }}>
-            <Txt weight="semibold" style={s.userName}>{u.full_name ?? 'Sin nombre'}</Txt>
-            <Txt style={s.userEmail}>{u.email}</Txt>
+            <Txt weight="semibold" style={{ fontSize: 15 }}>{v.full_name ?? 'Sin nombre'}</Txt>
+            <Pressable onPress={() => v.access_code && copy(v.access_code)}>
+              <Txt weight="bold" style={s.code}>{v.access_code ?? '—'}</Txt>
+            </Pressable>
           </View>
-          <View style={s.roleBtns}>
-            {(['user', 'inspector', 'admin'] as const).map((r) => {
-              const on = u.role === r;
-              return (
-                <Pressable key={r} onPress={() => change(u, r)} style={[s.roleBtn, on && { backgroundColor: ROLE_COLOR[r], borderColor: ROLE_COLOR[r] }]}>
-                  <Txt weight="semibold" style={[s.roleBtnText, on && { color: colors.white }]}>{ROLE_LABEL[r]}</Txt>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Pressable
+            style={s.regen}
+            onPress={() => Alert.alert('Regenerar código', 'El código anterior dejará de funcionar. ¿Continuar?', [
+              { text: 'Cancelar', style: 'cancel' },
+              { text: 'Regenerar', onPress: () => regen.mutate(v.id, { onSuccess: (c) => Alert.alert('Nuevo código', c) }) },
+            ])}
+          >
+            <Ionicons name="refresh" size={18} color={colors.primary} />
+          </Pressable>
         </Card>
       ))}
     </ScrollView>
@@ -105,25 +178,32 @@ function Usuarios() {
 
 const Loader = () => <View style={s.center}><ActivityIndicator color={colors.primary} /></View>;
 const Empty = ({ icon, text }: { icon: any; text: string }) => (
-  <View style={s.center}>
-    <Ionicons name={icon} size={44} color={colors.muted} />
-    <Txt style={{ color: colors.muted, marginTop: space.sm, textAlign: 'center' }}>{text}</Txt>
-  </View>
+  <View style={s.center}><Ionicons name={icon} size={44} color={colors.muted} /><Txt style={{ color: colors.muted, marginTop: space.sm, textAlign: 'center' }}>{text}</Txt></View>
 );
 
 const s = StyleSheet.create({
-  tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: space.md, marginBottom: space.sm },
+  root: { flex: 1, backgroundColor: colors.bg },
+  loginRoot: { flex: 1, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', padding: space.lg },
+  loginBox: { width: '100%', maxWidth: 380, backgroundColor: colors.card, borderRadius: radius.xl, padding: space.xl, alignItems: 'center', gap: space.sm },
+  loginTitle: { fontSize: 22, color: colors.text, marginTop: space.sm },
+  loginSub: { color: colors.muted, marginBottom: space.md },
+  loginErr: { color: colors.danger, textAlign: 'center', marginVertical: space.sm },
+  loginInput: { width: '100%', height: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 14, fontSize: 16, fontFamily: font.medium, color: colors.text },
+  loginBtn: { width: '100%', height: 52, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  loginBtnText: { color: colors.white, fontSize: 16 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingTop: space.md },
+  headTitle: { fontSize: 22, color: colors.text },
+  logout: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', gap: 8, padding: space.md },
   tab: { flex: 1, paddingVertical: 12, borderRadius: radius.pill, backgroundColor: colors.primarySoft, alignItems: 'center' },
   tabOn: { backgroundColor: colors.primary },
   tabText: { color: colors.muted, fontSize: 14 },
   tabTextOn: { color: colors.white },
   list: { padding: space.md, paddingBottom: 60 },
-  hint: { color: colors.muted, fontSize: 13, marginBottom: space.md },
-  item: { gap: 6 },
   itemHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   meta: { color: colors.muted, fontSize: 13 },
   obs: { color: colors.text, fontSize: 14, fontStyle: 'italic', marginTop: 4 },
-  warn: { color: colors.danger, fontSize: 12, marginTop: 4 },
+  warnText: { color: colors.danger, fontSize: 12, marginTop: 4 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   badgePend: { backgroundColor: colors.accentSoft },
   badgeSent: { backgroundColor: colors.successSoft },
@@ -133,11 +213,10 @@ const s = StyleSheet.create({
   actSent: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, paddingVertical: 12, borderRadius: radius.pill },
   actSentText: { color: colors.white, fontSize: 14 },
   actVoid: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center' },
-  userItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  userName: { fontSize: 15 },
-  userEmail: { color: colors.muted, fontSize: 12 },
-  roleBtns: { gap: 4 },
-  roleBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
-  roleBtnText: { fontSize: 11, color: colors.muted },
-  center: { padding: space.xl, alignItems: 'center', justifyContent: 'center' },
+  input: { height: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 14, fontSize: 16, fontFamily: font.medium, color: colors.text, backgroundColor: colors.white },
+  addBtn: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', height: 50, borderRadius: radius.pill, backgroundColor: colors.primary },
+  vItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  code: { fontSize: 16, color: colors.accent, letterSpacing: 1, fontFamily: font.bold, marginTop: 2 },
+  regen: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, padding: space.xl, alignItems: 'center', justifyContent: 'center' },
 });

@@ -15,14 +15,8 @@ export default function Account() {
   const rows: Row[] = [
     { icon: 'car-outline', label: 'Mis vehículos', onPress: () => router.push('/vehicles') },
     { icon: 'receipt-outline', label: 'Movimientos', onPress: () => router.push('/movimientos') },
+    { icon: 'help-circle-outline', label: 'Ayuda y contacto', onPress: () => Linking.openURL('https://www.rafaela.gob.ar') },
   ];
-  if (profile.data?.role === 'inspector' || profile.data?.role === 'admin') {
-    rows.push({ icon: 'shield-checkmark-outline', label: 'Verificación de autos', onPress: () => router.push('/inspector') });
-  }
-  if (profile.data?.role === 'admin') {
-    rows.push({ icon: 'options-outline', label: 'Panel administrador', onPress: () => router.push('/admin') });
-  }
-  rows.push({ icon: 'help-circle-outline', label: 'Ayuda y contacto', onPress: () => Linking.openURL('https://www.rafaela.gob.ar') });
 
   const confirmSignOut = () =>
     Alert.alert('Cerrar sesión', '¿Querés salir de tu cuenta?', [

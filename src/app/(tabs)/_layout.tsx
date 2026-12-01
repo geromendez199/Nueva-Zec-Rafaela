@@ -30,7 +30,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="inicio"
         options={{ title: 'Inicio', tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={(color as string) ?? colors.muted} /> }}
       />
       <Tabs.Screen name="estacionar" options={{ title: '', tabBarButton: () => <CenterButton /> }} />

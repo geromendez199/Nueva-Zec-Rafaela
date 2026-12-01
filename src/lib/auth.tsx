@@ -16,8 +16,14 @@ type AuthContextValue = {
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInCitizen: (dni: string, password: string) => Promise<void>;
+  registerCitizen: (data: { dni: string; password: string; fullName: string; phone: string; plate: string }) => Promise<void>;
+  signInWithCode: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
+
+export const citizenEmail = (dni: string) => `dni${dni.replace(/\D/g, '')}@ciudadano.zec`;
+export const codeEmail = (code: string) => `${code.trim().toLowerCase().replace(/[^a-z0-9]/g, '')}@verificador.zec`;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -89,14 +95,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error('Email o contraseña incorrectos');
   }, []);
 
+  const signInCitizen = useCallback(async (dni: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email: citizenEmail(dni), password });
+    if (error) throw new Error('DNI o contraseña incorrectos');
+  }, []);
+
+  const registerCitizen = useCallback(
+    async (data: { dni: string; password: string; fullName: string; phone: string; plate: string }) => {
+      const { error } = await supabase.rpc('register_citizen', {
+        p_dni: data.dni,
+        p_password: data.password,
+        p_full_name: data.fullName,
+        p_phone: data.phone,
+        p_plate: data.plate,
+      });
+      if (error) throw new Error(error.message);
+      const { error: signInErr } = await supabase.auth.signInWithPassword({ email: citizenEmail(data.dni), password: data.password });
+      if (signInErr) throw new Error('Cuenta creada, pero no pudimos iniciar sesión. Probá ingresar con tu DNI.');
+    },
+    []
+  );
+
+  const signInWithCode = useCallback(async (code: string) => {
+    const c = code.trim().toUpperCase();
+    const { error } = await supabase.auth.signInWithPassword({ email: codeEmail(c), password: c });
+    if (error) throw new Error('Código inválido o deshabilitado');
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     queryClient.clear();
   }, [queryClient]);
 
   const value = useMemo(
-    () => ({ session, loading, appleAvailable, signInWithGoogle, signInWithApple, signInWithEmail, signOut }),
-    [session, loading, appleAvailable, signInWithGoogle, signInWithApple, signInWithEmail, signOut]
+    () => ({ session, loading, appleAvailable, signInWithGoogle, signInWithApple, signInWithEmail, signInCitizen, registerCitizen, signInWithCode, signOut }),
+    [session, loading, appleAvailable, signInWithGoogle, signInWithApple, signInWithEmail, signInCitizen, registerCitizen, signInWithCode, signOut]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

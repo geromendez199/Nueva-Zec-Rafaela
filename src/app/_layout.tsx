@@ -67,6 +67,9 @@ function Navigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      {/* Entrada: redirige según sesión y rol */}
+      <Stack.Screen name="index" />
+
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
       </Stack.Protected>
@@ -82,9 +85,10 @@ function Navigator() {
         <Stack.Screen name="vehicles" />
         <Stack.Screen name="account" />
         <Stack.Screen name="inspector" />
-        <Stack.Screen name="admin" />
       </Stack.Protected>
 
+      {/* El admin entra por la web en /admin (con su propio login). No se usa desde la app. */}
+      <Stack.Screen name="admin" />
       <Stack.Screen name="auth-callback" />
       <Stack.Screen name="topup-result" />
     </Stack>

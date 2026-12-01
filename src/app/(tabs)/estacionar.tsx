@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 
-// El botón central abre el modal /parking; esta ruta existe sólo para ocupar el lugar en la barra.
+// El botón central abre el modal /parking; esta ruta ocupa el lugar en la barra.
 export default function EstacionarTab() {
-  return <Redirect href="/" />;
+  return <Redirect href="/inicio" />;
 }
