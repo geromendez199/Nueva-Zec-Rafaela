@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Txt } from '@/components/ui';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { useRefreshAll, useTransactions } from '@/lib/queries';
-import { colors, radius, space } from '@/lib/theme';
+import { colors, space } from '@/lib/theme';
 
 export default function Movimientos() {
   const txs = useTransactions();
@@ -16,7 +16,7 @@ export default function Movimientos() {
       <FlatList
         data={txs.data ?? []}
         keyExtractor={(t) => t.id}
-        contentContainerStyle={{ padding: space.md, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: space.md, paddingBottom: 120, width: '100%', maxWidth: 680, alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={txs.isRefetching} onRefresh={() => { void refresh(); }} tintColor={colors.primary} />}
         ListEmptyComponent={
           !txs.isLoading ? (

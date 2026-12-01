@@ -1,0 +1,46 @@
+# EXECUTION_PLAN.md — Plan de ejecución
+
+Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho · 🔄 en curso · ◻ pendiente.
+
+## Hecho
+- ✅ App Expo (Android/iOS) + web, con Expo Router y TypeScript estricto.
+- ✅ Backend Supabase: esquema, RLS, funciones de negocio, Realtime, `pg_cron`.
+- ✅ Auth por rol: ciudadano (DNI+contraseña), verificadora (código), admin (web).
+- ✅ Flujo núcleo: estacionar por box, cobro por minuto, fin automático/manual, movimientos.
+- ✅ Verificación de patentes + registro de infracciones + panel admin.
+- ✅ Mercado Pago (Checkout Pro) con webhook firmado e idempotente.
+- ✅ Identidad visual alineada a Rafaela; fix de pantalla en blanco (web).
+- ✅ Hardening: RLS optimizada, índices de FK, auditoría con triggers, throttle de registro.
+- ✅ Responsive 320–1920 sin desbordes; estados de carga/vacío/error; ErrorBoundary; 404.
+- ✅ Migraciones versionadas; `.env.example`; sin secretos en el repo.
+- ✅ Tests: backend E2E (SQL) y web E2E (Playwright). Quality gates: tsc OK, build OK.
+- ✅ Documentación institucional (`docs/`, AUDIT, CHANGELOG, este plan).
+
+## Pasada 2 (hecho)
+- ✅ Tests unitarios versionados (`npm test`, 20/20).
+- ✅ Splash/ícono con paleta de Rafaela; README corregido.
+- ✅ Build web y typecheck verificados.
+
+## Pendiente técnico (sin credenciales)
+- ◻ Portar tests SQL y E2E de /tmp al repo, sin credenciales.
+- ✅ Throttle global de registro eliminado (050000) + test de regresión.
+- ✅ Límite de altas por IP en `register-citizen` (5/h por IP) + RPC cerrado a anon. Probado en local con Deno + PostgreSQL (smoke, 10 aserciones).
+- ◻ Desplegar en Supabase y probar en la plataforma real (bloqueado: sin staging por límite de proyectos gratuitos).
+- ✅ `signup_log` eliminada: no hay retención que mantener.
+- ✅ ESLint configurado (`eslint.config.js`, `npm run lint`): 0 errores, 0 warnings. `expo lint` no corre en este entorno (proxy).
+- ◻ Rediseño visual por pantallas según DESIGN_SYSTEM (pendiente; no se afirma como terminado).
+
+## Pendiente (requiere decisión o credenciales del municipio)
+- ◻ Cargar secretos de Mercado Pago en Supabase → habilita pagos reales.
+- ◻ Habilitar *Leaked Password Protection* (HIBP) en Supabase Auth.
+- ◻ Rate limiting de borde (Supabase Auth settings / Cloudflare) sobre auth y RPC públicas.
+- ◻ Padrón real de boxes/zonas (reemplazar los de prueba) y confirmación de tarifa.
+- ◻ Publicación en tiendas (Apple/Google) vía EAS con cuentas del municipio.
+- ◻ Autorización de uso del escudo/logo oficial de Rafaela.
+- ◻ CI/CD con lint + typecheck + tests por PR.
+- ◻ Auditoría WCAG AA completa con herramienta automática + revisión manual asistida.
+- ◻ Revisión jurídica de privacidad (Ley 25.326) antes de producción.
+
+## Riesgos / bloqueos externos
+- El entorno de desarrollo no tiene salida de red a `supabase.co` desde navegador/CLI: el login HTTP end-to-end se validó a nivel base de datos (hash bcrypt + credenciales), no por tráfico real.
+- La app nativa (login social/pagos) se prueba en build de desarrollo (EAS), no en la preview web.

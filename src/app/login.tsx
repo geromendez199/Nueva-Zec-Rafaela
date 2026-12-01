@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useAuth } from '@/lib/auth';
 import { Txt } from '@/components/ui';
@@ -115,7 +114,7 @@ function Input({ label, ...props }: React.ComponentProps<typeof TextInput> & { l
   return (
     <View style={{ gap: 6 }}>
       <Txt weight="semibold" style={s.label}>{label}</Txt>
-      <TextInput placeholderTextColor="#B59A4A" {...props} style={s.input} autoCorrect={false} />
+      <TextInput placeholderTextColor="#B59A4A" accessibilityLabel={label} {...props} style={s.input} autoCorrect={false} />
     </View>
   );
 }
@@ -138,9 +137,9 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.accent },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: space.lg },
   dot: { width: 11, height: 11, borderRadius: 6 },
-  header: { alignItems: 'center', gap: space.sm },
+  header: { alignItems: 'center', gap: space.sm, width: '100%', maxWidth: 440, alignSelf: 'center' },
   title: { color: colors.primary, fontSize: 26, textAlign: 'center' },
-  form: { gap: space.md },
+  form: { gap: space.md, width: '100%', maxWidth: 440, alignSelf: 'center' },
   label: { color: colors.primary, fontSize: 13 },
   input: { height: 54, borderRadius: radius.md, backgroundColor: colors.white, paddingHorizontal: 16, fontSize: 16, fontFamily: font.medium, color: colors.text },
   primary: { height: 56, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
