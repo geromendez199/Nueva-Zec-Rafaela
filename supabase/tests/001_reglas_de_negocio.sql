@@ -38,12 +38,12 @@ select pg_temp.check('30 min = $290,84', public._cost_cents(30, 58168) = 29084);
 select pg_temp.check('60 min = $581,68', public._cost_cents(60, 58168) = 58168);
 
 -- 2. Alta de ciudadano: válida, y rechazos de validación
-set local role anon;
+set local role service_role;
 select public.register_citizen('30111222', 'clave123', 'Ana Test', '3411234567', 'AB123CD');
 reset role;
 select pg_temp.check('alta ciudadano crea billetera',
   exists (select 1 from public.wallets w join auth.users u on u.id = w.user_id where u.email = 'dni30111222@ciudadano.zec'));
-set local role anon;
+set local role service_role;
 select pg_temp.expect_error('alta con DNI duplicado', $$select public.register_citizen('30111222','clave123','Otra','3411234567','AB123CD')$$, '%Ya existe%');
 select pg_temp.expect_error('alta con DNI inválido', $$select public.register_citizen('12AB','clave123','X','3411','AB123CD')$$, '%DNI inválido%');
 select pg_temp.expect_error('alta con contraseña corta', $$select public.register_citizen('30333444','123','X','3411','AB123CD')$$, '%al menos 6%');
@@ -51,7 +51,7 @@ select pg_temp.expect_error('alta con patente inválida', $$select public.regist
 reset role;
 
 -- 3. Ráfaga de altas de otros vecinos no debe bloquear una alta legítima (regresión del throttle global)
-set local role anon;
+set local role service_role;
 do $$ begin
   for i in 1..70 loop
     perform public.register_citizen('31' || lpad(i::text, 6, '0'), 'clave123', 'Vecino ' || i, '3411234567', 'CD456EF');
@@ -138,6 +138,29 @@ reset role;
 delete from public.wallets where user_id = 'aaaaaaaa-0000-0000-0000-000000000004';
 select pg_temp.expect_error('acreditar a usuario sin billetera falla explícitamente',
   $$select public.credit_wallet('aaaaaaaa-0000-0000-0000-000000000004', 5000, 'mp-sin-billetera')$$, '%billetera%');
+
+-- 9. Alta pública sólo vía Edge Function: anon no puede llamar al RPC directamente
+set local role anon;
+select pg_temp.expect_error('anon no puede llamar register_citizen directo (saltaría el límite por IP)',
+  $$select public.register_citizen('30999000','clave123','Bypass','3411','AB123CD')$$, '%permission denied%');
+select pg_temp.expect_error('anon no puede leer intentos de alta',
+  $$select count(*) from public.signup_attempts$$, '%permission denied%');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', true);
+select pg_temp.expect_error('ciudadano autenticado no puede leer intentos de alta',
+  $$select count(*) from public.signup_attempts$$, '%permission denied%');
+reset role;
+
+-- 10. Purga de intentos: borra los de más de 1 día, conserva los recientes
+insert into public.signup_attempts (ip_hash, created_at) values
+  (repeat('a', 64), now() - interval '2 days'),
+  (repeat('b', 64), now() - interval '1 hour');
+-- La purga va en su propia sentencia: dentro de una misma sentencia los EXISTS no ven sus efectos.
+do $$ declare n int; begin n := public.purge_signup_attempts(); if n < 1 then raise exception 'FALLO: la purga no borró intentos viejos'; end if; end $$;
+select pg_temp.check('purga conserva los recientes y borra los viejos',
+  not exists (select 1 from public.signup_attempts where ip_hash = repeat('a', 64))
+  and exists (select 1 from public.signup_attempts where ip_hash = repeat('b', 64)));
 
 rollback;
 \echo 'SUITE 001: fin (rollback aplicado)'

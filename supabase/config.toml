@@ -10,3 +10,7 @@ verify_jwt = false
 # create-topup exige usuario logueado (verify_jwt = true por defecto)
 [functions.create-topup]
 verify_jwt = true
+
+# Alta pública de ciudadanos: sin JWT (aún no hay sesión). Se protege con límite por IP.
+[functions.register-citizen]
+verify_jwt = false

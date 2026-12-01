@@ -17,7 +17,7 @@ TMP="$(mktemp -d)"
 for f in "$ROOT"/supabase/migrations/*.sql; do
   out="$TMP/$(basename "$f")"
   if [ "$HAS_CRON" = "0" ]; then
-    grep -v -E "create extension if not exists pg_cron|cron\.schedule" "$f" > "$out"
+    grep -v -E "^create extension if not exists pg_cron|^select cron\.schedule" "$f" > "$out"
     echo "aviso: pg_cron no disponible; se omiten sus líneas en $(basename "$f")"
   else
     cp "$f" "$out"

@@ -22,6 +22,18 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
 };
 
+/** Extrae el mensaje que devuelve la Edge Function (cuerpo JSON con `error`). */
+async function readFunctionError(error: unknown): Promise<string> {
+  const fallback = 'No pudimos crear la cuenta. Intentá de nuevo.';
+  const context = (error as { context?: Response }).context;
+  try {
+    const body = (await context?.json()) as { error?: string } | undefined;
+    return body?.error ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export const citizenEmail = (dni: string) => `dni${dni.replace(/\D/g, '')}@ciudadano.zec`;
 export const codeEmail = (code: string) => `${code.trim().toLowerCase().replace(/[^a-z0-9]/g, '')}@verificador.zec`;
 
@@ -102,14 +114,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const registerCitizen = useCallback(
     async (data: { dni: string; password: string; fullName: string; phone: string; plate: string }) => {
-      const { error } = await supabase.rpc('register_citizen', {
-        p_dni: data.dni,
-        p_password: data.password,
-        p_full_name: data.fullName,
-        p_phone: data.phone,
-        p_plate: data.plate,
+      // El alta pasa por la Edge Function: aplica el límite de intentos por IP antes de crear la cuenta.
+      const { error } = await supabase.functions.invoke('register-citizen', {
+        body: {
+          dni: data.dni,
+          password: data.password,
+          fullName: data.fullName,
+          phone: data.phone,
+          plate: data.plate,
+        },
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(await readFunctionError(error));
       const { error: signInErr } = await supabase.auth.signInWithPassword({ email: citizenEmail(data.dni), password: data.password });
       if (signInErr) throw new Error('Cuenta creada, pero no pudimos iniciar sesión. Probá ingresar con tu DNI.');
     },
