@@ -33,7 +33,7 @@ vecinos). Su abuso se controla con la unicidad de DNI y, antes de producción, c
 - ◻ **Leaked Password Protection (HIBP)**: habilitar en Supabase Auth (toggle de dashboard).
 - ◻ **Rate limiting de borde (bloqueante para producción)**: `register_citizen` es un RPC público que
   no recibe la IP del cliente, por lo que no puede limitarse por origen desde SQL. Requiere una Edge Function
-  `register-citizen` con límite por IP (hash) o un WAF delante. No implementado ni desplegado.
+  `register-citizen` con límite por IP (hash). **Implementado y probado en local** (Deno + PostgreSQL), **no desplegado** en Supabase: falta prueba en la plataforma real.
 - ◻ **Fortaleza de contraseña**: mínimo 6 caracteres; evaluar una política más estricta y 2FA
   para el admin.
 - ◻ **Headers/CSP** del sitio web: configurar en Vercel para la superficie web.

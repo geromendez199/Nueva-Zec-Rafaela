@@ -23,7 +23,7 @@ boxes, sesiones de estacionamiento, infracciones, auditoría.
 - ✅ **P2** Sin saldo negativo posible (cobro acotado al saldo); una sola sesión activa por patente y por box (índices únicos parciales).
 - ✅ **P2** Auditoría funcional (`audit_log`) con triggers: alta/estado de infracciones, cambios de rol, alta/regeneración de verificadoras. Inmutable desde la API; solo lee el admin.
 - ✅ **P1** Throttle de registro **global** eliminado (migración 050000): permitía bloquear el alta de todos los vecinos. Verificado por test de regresión (`supabase/tests`).
-- ◻ **P1 (bloqueante)** Altas sin límite por origen: `register_citizen` no recibe la IP. Requiere Edge Function con límite por IP o WAF antes de producción.
+- ◻ **P1 (bloqueante)** Altas sin límite por origen: implementado en la Edge Function `register-citizen` (5 por hora por IP) y `register_citizen` cerrado a `anon`. Probado en local con Deno + PostgreSQL 16 (`npm run test:smoke`, 10 aserciones). **Pendiente**: desplegar en Supabase y probar contra la plataforma real; no hay staging disponible (límite de proyectos gratuitos de la cuenta).
 - ✅ **P2** `signup_log` eliminada (sólo guardaba marcas de tiempo del throttle retirado).
 - ◻ **P2** Código de verificadora guardado en texto plano en `profiles.access_code` (el admin debe verlo para entregarlo). Evaluar hash + mostrarlo sólo al generarlo.
 - ✅ **P2** Unicidad por DNI.

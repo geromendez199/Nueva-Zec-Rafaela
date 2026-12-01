@@ -24,7 +24,8 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 ## Pendiente técnico (sin credenciales)
 - ◻ Portar tests SQL y E2E de /tmp al repo, sin credenciales.
 - ✅ Throttle global de registro eliminado (050000) + test de regresión.
-- ◻ Límite de altas por IP (Edge Function `register-citizen` o WAF) — bloqueante.
+- ✅ Límite de altas por IP en `register-citizen` (5/h por IP) + RPC cerrado a anon. Probado en local con Deno + PostgreSQL (smoke, 10 aserciones).
+- ◻ Desplegar en Supabase y probar en la plataforma real (bloqueado: sin staging por límite de proyectos gratuitos).
 - ✅ `signup_log` eliminada: no hay retención que mantener.
 - ✅ ESLint configurado (`eslint.config.js`, `npm run lint`): 0 errores, 0 warnings. `expo lint` no corre en este entorno (proxy).
 - ◻ Rediseño visual por pantallas según DESIGN_SYSTEM (pendiente; no se afirma como terminado).

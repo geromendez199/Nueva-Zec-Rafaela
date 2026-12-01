@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Prueba de humo de la Edge Function register-citizen contra PostgreSQL real.
+# Requiere: deno, node con el paquete pg (NODE_PATH), psql, y una base con migraciones
+# aplicadas. Variables: DENO_BIN, PGHOST, PGPORT, PGUSER, SMOKE_DB.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+DENO_BIN="${DENO_BIN:-deno}"
+SMOKE_DB="${SMOKE_DB:-zec_smoke}"
+export PGHOST="${PGHOST:-/tmp}" PGPORT="${PGPORT:-54329}" PGUSER="${PGUSER:-postgres}"
+export SUPABASE_URL="http://localhost:54400" SUPABASE_SERVICE_ROLE_KEY="smoke-service-key" IP_HASH_SALT="smoke-salt"
+PSQL="psql -v ON_ERROR_STOP=1 -tA -d $SMOKE_DB"
+
+node "$ROOT/supabase/tests/smoke/fake-postgrest.cjs" >/tmp/smoke-rest.log 2>&1 & REST=$!
+"$DENO_BIN" run --allow-net --allow-env --allow-read --no-prompt "$ROOT/supabase/functions/register-citizen/index.ts" >/tmp/smoke-fn.log 2>&1 & FN=$!
+trap 'kill $REST $FN 2>/dev/null || true' EXIT
+sleep 6
+
+FAILS=0
+post() { # ip body -> imprime "STATUS BODY"
+  curl -s -o /tmp/smoke-body.json -w "%{http_code}" -X POST http://localhost:8000 \
+    -H "Content-Type: application/json" -H "X-Forwarded-For: $1" -d "$2"
+}
+body() { printf '{"dni":"%s","password":"clave123","fullName":"Vecino %s","phone":"3411234567","plate":"%s"}' "$1" "$1" "$2"; }
+expect() { # nombre, esperado, obtenido
+  if [ "$2" = "$3" ]; then echo "OK   $1 ($3)"; else echo "FAIL $1: esperado $2, obtuvo $3"; FAILS=$((FAILS+1)); fi
+}
+
+IP1=190.1.1.1; IP2=190.2.2.2
+expect "alta válida" 201 "$(post $IP1 "$(body 30111222 AB123CD)")"
+expect "DNI duplicado devuelve 422" 422 "$(post $IP1 "$(body 30111222 AB123CD)")"
+expect "altas 3 a 5 permitidas" "201 201 201" "$(echo "$(post $IP1 "$(body 30111223 CD456EF)") $(post $IP1 "$(body 30111224 EF789GH)") $(post $IP1 "$(body 30111225 GH111AA)")")"
+expect "6.º intento bloqueado con 429" 429 "$(post $IP1 "$(body 30111226 IJ222BB)")"
+expect "otro origen tiene su propio cupo" 201 "$(post $IP2 "$(body 30111227 KL333CC)")"
+expect "cuerpo inválido devuelve 400" 400 "$(post 190.3.3.3 '{"dni":123}')"
+expect "intentos contados por origen (IP1)" 5 "$($PSQL -c "select count(*) from public.signup_attempts where ip_hash = (select ip_hash from public.signup_attempts group by ip_hash order by count(*) desc limit 1);")"
+expect "cuentas creadas (5 válidas)" 5 "$($PSQL -c "select count(*) from auth.users where email like 'dni%@ciudadano.zec';")"
+expect "hash de IP con formato SHA-256" 1 "$($PSQL -c "select bool_and(ip_hash ~ '^[0-9a-f]{64}\$')::int from public.signup_attempts;")"
+expect "ninguna IP guardada en claro" 0 "$($PSQL -c "select count(*) from public.signup_attempts where ip_hash in ('$IP1','$IP2');")"
+
+echo "----"
+if [ "$FAILS" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FALLÓ: $FAILS"; exit 1; fi

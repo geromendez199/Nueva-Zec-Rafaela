@@ -140,6 +140,7 @@ npm test              # unitarios (Vitest): tarifa por minuto, patentes, formato
 npm run typecheck     # tsc --noEmit
 npm run lint          # ESLint (config Expo)
 npm run test:sql      # reglas de negocio y RLS sobre PostgreSQL descartable (requiere psql + PGHOST/PGPORT/PGUSER)
+npm run test:smoke    # Edge Function register-citizen con Deno real + PostgreSQL (requiere deno, node + pg, y la base zec_smoke)
 npx expo export --platform web   # build de producción web
 ```
 
