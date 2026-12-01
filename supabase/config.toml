@@ -1,0 +1,12 @@
+project_id = "nueva-zec-rafaela"
+
+# Mercado Pago llama a estas funciones sin JWT de usuario
+[functions.mp-webhook]
+verify_jwt = false
+
+[functions.topup-return]
+verify_jwt = false
+
+# create-topup exige usuario logueado (verify_jwt = true por defecto)
+[functions.create-topup]
+verify_jwt = true

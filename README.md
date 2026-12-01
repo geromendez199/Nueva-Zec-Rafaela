@@ -1,0 +1,114 @@
+# Nueva ZEC Rafaela 🅿️
+
+App de estacionamiento medido para la ciudad de **Rafaela** (Santa Fe). Reemplazo moderno
+del sistema actual (`zec.rafaela.gob.ar`): el vecino inicia sesión, carga patentes, carga
+saldo y, al estacionar, ingresa el **número de box pintado en el cordón**. Se cobra
+**por minuto** y puede cortar manualmente o programar fin automático.
+
+- **App:** Expo (React Native) SDK 58 — Android + iOS, con Expo Router.
+- **Backend:** Supabase (Postgres + Auth + RLS + Realtime + Edge Functions + pg_cron).
+- **Pagos:** Mercado Pago (Checkout Pro: débito, crédito y dinero en cuenta).
+
+> Identidad propia (violeta + amarillo de Rafaela, tipografía Montserrat). **No** usa el
+> escudo oficial sin autorización: ver "Marca".
+
+---
+
+## 1. Requisitos
+
+- Node 20+, `npm`
+- Cuenta de [Expo](https://expo.dev) (para compilar con EAS) y de [Supabase](https://supabase.com)
+- App de [Mercado Pago](https://www.mercadopago.com.ar/developers) (credenciales de producción)
+
+## 2. Configuración local
+
+```bash
+npm install
+cp .env.example .env      # completá con tu proyecto Supabase
+npx expo start
+```
+
+Variables del cliente (archivo `.env`, son claves **públicas**):
+
+```
+EXPO_PUBLIC_SUPABASE_URL=https://TU-PROYECTO.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
+```
+
+> Las pantallas con Apple Sign-In / Mercado Pago / Realtime necesitan un **development build**
+> (`npx expo run:ios|android` o `eas build --profile development`), no Expo Go.
+
+## 3. Base de datos
+
+El esquema está en `supabase/migrations/`. Para aplicarlo a un proyecto nuevo:
+
+```bash
+supabase link --project-ref TU_REF
+supabase db push
+supabase db execute --file supabase/seed.sql   # boxes de prueba (solo dev)
+```
+
+Incluye: perfiles, vehículos, billetera (saldo en centavos), movimientos, boxes,
+y sesiones de estacionamiento. Toda la lógica de dinero vive en funciones
+`SECURITY DEFINER` (`start_parking`, `stop_parking`, `set_auto_end`, `credit_wallet`,
+`close_due_sessions`) con **RLS** en todas las tablas. El cobro es **fraccionado por minuto**.
+`pg_cron` corre `close_due_sessions()` cada minuto (fin automático, tope de tiempo y corte por saldo).
+
+### Configurar la tarifa real
+
+La tarifa está en la tabla `app_config` (valores **placeholder**). Cargá la de la ordenanza:
+
+```sql
+update public.app_config set
+  price_per_hour_cents = 100000,   -- $1000/h (ejemplo)
+  min_balance_to_start_cents = 5000,
+  auto_end_minutes = 60;
+```
+
+## 4. Edge Functions (Mercado Pago)
+
+Desplegadas: `create-topup` (crea preferencia), `mp-webhook` (acredita saldo, firma validada),
+`topup-return` (redirige al deep link). Secretos a cargar en Supabase:
+
+```bash
+supabase secrets set MP_ACCESS_TOKEN=APP_USR-xxx MP_WEBHOOK_SECRET=xxx
+# SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY ya las provee la plataforma
+```
+
+En el panel de Mercado Pago, configurar la URL de webhook:
+`https://TU-PROYECTO.supabase.co/functions/v1/mp-webhook` (evento *payments*).
+
+## 5. Build y publicación en tiendas
+
+```bash
+npm i -g eas-cli && eas login
+eas build --platform all --profile production
+eas submit --platform all --profile production
+```
+
+- **iOS:** requiere Apple Developer Program (USD 99/año) y capability *Sign in with Apple*.
+- **Android:** requiere Google Play Console (USD 25 pago único).
+
+## 6. Roles
+
+- `user` (por defecto), `inspector`, `admin`. Para habilitar un inspector:
+
+```sql
+update public.profiles set role = 'inspector' where id = '<uuid del usuario>';
+```
+
+El inspector ve en la app "Modo inspector" para verificar una patente (`check_plate`).
+
+## 7. Documentos
+
+- [`docs/ESCALABILIDAD.md`](docs/ESCALABILIDAD.md) — cómo aguanta ~100.000 usuarios.
+- [`docs/COSTOS-MUNICIPIO.md`](docs/COSTOS-MUNICIPIO.md) — costos mensuales y propuesta de cobro al municipio.
+
+## Marca
+
+Colores y tipografía inspirados en la identidad pública de Rafaela (violeta `#8E2E86`,
+amarillo `#F7B500`, Montserrat). El **escudo/logo oficial** de la Municipalidad **no** se
+incluye: para usarlo en producción hace falta autorización formal del municipio.
+
+---
+Hecho para vecinos de Rafaela 💜

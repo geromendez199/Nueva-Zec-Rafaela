@@ -1,0 +1,226 @@
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from './supabase';
+import { useAuth } from './auth';
+import type { AppConfig, ParkingSession, Profile, Vehicle, Wallet, WalletTransaction } from './types';
+
+const keys = {
+  profile: (uid?: string) => ['profile', uid] as const,
+  wallet: (uid?: string) => ['wallet', uid] as const,
+  vehicles: (uid?: string) => ['vehicles', uid] as const,
+  active: (uid?: string) => ['active-session', uid] as const,
+  txs: (uid?: string) => ['transactions', uid] as const,
+  sessions: (uid?: string) => ['sessions', uid] as const,
+  config: ['config'] as const,
+};
+
+function useUid() {
+  return useAuth().session?.user.id;
+}
+
+export function useProfile() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: keys.profile(uid),
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('profiles').select('*').eq('id', uid!).single();
+      if (error) throw error;
+      return data as Profile;
+    },
+  });
+}
+
+export function useConfig() {
+  return useQuery({
+    queryKey: keys.config,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('app_config').select('*').eq('id', 1).single();
+      if (error) throw error;
+      return data as AppConfig;
+    },
+  });
+}
+
+export function useWallet() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: keys.wallet(uid),
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('wallets').select('*').eq('user_id', uid!).single();
+      if (error) throw error;
+      return data as Wallet;
+    },
+  });
+}
+
+export function useVehicles() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: keys.vehicles(uid),
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('vehicles').select('*').eq('user_id', uid!).order('created_at');
+      if (error) throw error;
+      return data as Vehicle[];
+    },
+  });
+}
+
+export function useActiveSession() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: keys.active(uid),
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('parking_sessions')
+        .select('*')
+        .eq('user_id', uid!)
+        .eq('status', 'active')
+        .maybeSingle();
+      if (error) throw error;
+      return (data as ParkingSession | null) ?? null;
+    },
+  });
+}
+
+export function useTransactions() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: keys.txs(uid),
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('wallet_transactions')
+        .select('*')
+        .eq('user_id', uid!)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return data as WalletTransaction[];
+    },
+  });
+}
+
+/** Mantiene saldo y estacionamiento al día cuando el servidor cambia algo (auto-corte, pago de MP). */
+export function useRealtimeSync() {
+  const uid = useUid();
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!uid) return;
+    const refresh = () => {
+      qc.invalidateQueries({ queryKey: keys.wallet(uid) });
+      qc.invalidateQueries({ queryKey: keys.active(uid) });
+      qc.invalidateQueries({ queryKey: keys.txs(uid) });
+    };
+    const channel = supabase
+      .channel(`sync-${uid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets', filter: `user_id=eq.${uid}` }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parking_sessions', filter: `user_id=eq.${uid}` }, refresh)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [uid, qc]);
+}
+
+export function useRefreshAll() {
+  const uid = useUid();
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.wallet(uid) }),
+      qc.invalidateQueries({ queryKey: keys.active(uid) }),
+      qc.invalidateQueries({ queryKey: keys.txs(uid) }),
+    ]);
+}
+
+// ───────────── Mutaciones ─────────────
+
+export function useUpdateProfile() {
+  const uid = useUid();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Pick<Profile, 'full_name' | 'dni' | 'phone' | 'onboarded'>>) => {
+      const { error } = await supabase.from('profiles').update(patch).eq('id', uid!);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.profile(uid) }),
+  });
+}
+
+export function useAddVehicle() {
+  const uid = useUid();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { plate: string; alias?: string }) => {
+      const { error } = await supabase.from('vehicles').insert({ user_id: uid!, plate: v.plate, alias: v.alias || null });
+      if (error) {
+        if (error.code === '23505') throw new Error('Ya cargaste esa patente');
+        throw error;
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.vehicles(uid) }),
+  });
+}
+
+export function useDeleteVehicle() {
+  const uid = useUid();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('vehicles').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.vehicles(uid) }),
+  });
+}
+
+export function useStartParking() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: async (args: { vehicleId: string; boxCode: string; autoEnd: boolean }) => {
+      const { data, error } = await supabase.rpc('start_parking', {
+        p_vehicle_id: args.vehicleId,
+        p_box_code: args.boxCode,
+        p_auto_end: args.autoEnd,
+      });
+      if (error) throw new Error(error.message);
+      return data as ParkingSession;
+    },
+    onSuccess: () => refresh(),
+  });
+}
+
+export function useStopParking() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: async (sessionId: string) => {
+      const { data, error } = await supabase.rpc('stop_parking', { p_session_id: sessionId });
+      if (error) throw new Error(error.message);
+      return data as ParkingSession;
+    },
+    onSuccess: () => refresh(),
+  });
+}
+
+export function useSetAutoEnd() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: async (args: { sessionId: string; enabled: boolean }) => {
+      const { error } = await supabase.rpc('set_auto_end', { p_session_id: args.sessionId, p_enabled: args.enabled });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => refresh(),
+  });
+}
+
+export async function createTopup(amountCents: number): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('create-topup', { body: { amount_cents: amountCents } });
+  if (error) throw new Error('No se pudo iniciar el pago. Probá de nuevo.');
+  if (!data?.init_point) throw new Error(data?.error ?? 'No se pudo iniciar el pago');
+  return data.init_point as string;
+}
