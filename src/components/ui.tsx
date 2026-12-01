@@ -116,6 +116,7 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
       <Txt weight="semibold" style={s.fieldLabel}>{label}</Txt>
       <TextInput
         placeholderTextColor={colors.muted}
+        accessibilityLabel={label}
         {...props}
         style={[s.input, { fontFamily: font.medium }, error ? { borderColor: colors.danger } : null, props.style]}
       />
@@ -141,7 +142,7 @@ export function ErrorText({ children }: { children?: string | null }) {
 const s = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { padding: space.md, paddingBottom: space.xl * 2 },
+  scrollContent: { padding: space.md, paddingBottom: space.xl * 2, width: '100%', maxWidth: 680, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingVertical: space.sm },
   headerBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 18 },

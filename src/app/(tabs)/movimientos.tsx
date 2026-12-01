@@ -16,7 +16,7 @@ export default function Movimientos() {
       <FlatList
         data={txs.data ?? []}
         keyExtractor={(t) => t.id}
-        contentContainerStyle={{ padding: space.md, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: space.md, paddingBottom: 120, width: '100%', maxWidth: 680, alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={txs.isRefetching} onRefresh={() => { void refresh(); }} tintColor={colors.primary} />}
         ListEmptyComponent={
           !txs.isLoading ? (

@@ -116,7 +116,7 @@ export default function Home() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.md, paddingBottom: 120 },
+  content: { padding: space.md, paddingBottom: 120, width: '100%', maxWidth: 680, alignSelf: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.lg },
   hello: { color: colors.muted, fontSize: 14 },
   wordmark: { fontSize: 24, color: colors.primary },

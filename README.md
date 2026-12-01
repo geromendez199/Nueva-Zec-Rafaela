@@ -1,15 +1,18 @@
 # Nueva ZEC Rafaela 🅿️
 
 App de estacionamiento medido para la ciudad de **Rafaela** (Santa Fe). Reemplazo moderno
-del sistema actual (`zec.rafaela.gob.ar`): el vecino inicia sesión, carga patentes, carga
-saldo y, al estacionar, ingresa el **número de box pintado en el cordón**. Se cobra
+del sistema actual (`zec.rafaela.gob.ar`): el vecino se registra e inicia sesión **con su DNI**,
+carga saldo y, al estacionar, ingresa el **número de box pintado en el cordón**. Se cobra
 **por minuto** y puede cortar manualmente o programar fin automático.
+
+**Roles:** ciudadano (DNI + contraseña), persona verificadora (código que genera el admin,
+controla autos y registra infracciones) y un administrador único (acceso por la web en `/admin`).
 
 - **App:** Expo (React Native) SDK 58 — Android + iOS, con Expo Router.
 - **Backend:** Supabase (Postgres + Auth + RLS + Realtime + Edge Functions + pg_cron).
 - **Pagos:** Mercado Pago (Checkout Pro: débito, crédito y dinero en cuenta).
 
-> Identidad propia (violeta + amarillo de Rafaela, tipografía Montserrat). **No** usa el
+> Identidad propia (amarillo y carbón de la paleta de Rafaela, tipografía Montserrat). **No** usa el
 > escudo oficial sin autorización: ver "Marca".
 
 ---
@@ -102,8 +105,24 @@ El inspector ve en la app "Modo inspector" para verificar una patente (`check_pl
 
 ## 7. Documentos
 
-- [`docs/ESCALABILIDAD.md`](docs/ESCALABILIDAD.md) — cómo aguanta ~100.000 usuarios.
-- [`docs/COSTOS-MUNICIPIO.md`](docs/COSTOS-MUNICIPIO.md) — costos mensuales y propuesta de cobro al municipio.
+Diagnóstico y plan: [`AUDIT.md`](AUDIT.md) · [`EXECUTION_PLAN.md`](EXECUTION_PLAN.md) · [`CHANGELOG.md`](CHANGELOG.md)
+
+Técnicos (`docs/`):
+- [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitectura y decisiones.
+- [`DATABASE.md`](docs/DATABASE.md) — modelo de datos y funciones.
+- [`API.md`](docs/API.md) — contratos e integraciones.
+- [`SECURITY.md`](docs/SECURITY.md) — controles y riesgos pendientes.
+- [`DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — sistema de diseño.
+- [`DEPLOYMENT.md`](docs/DEPLOYMENT.md) — despliegue y rollback.
+- [`BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md) — respaldo y recuperación.
+- [`PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) — evaluación por dimensión.
+- [`HANDOVER.md`](docs/HANDOVER.md) — transferencia técnica.
+
+Institucionales y de negocio:
+- [`USER_MANUAL.md`](docs/USER_MANUAL.md) — manual del ciudadano.
+- [`ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md) — manual administrativo.
+- [`ESCALABILIDAD.md`](docs/ESCALABILIDAD.md) — cómo aguanta ~100.000 usuarios.
+- [`COSTOS-MUNICIPIO.md`](docs/COSTOS-MUNICIPIO.md) — costos y propuesta de cobro al municipio.
 
 ## Marca
 
@@ -113,3 +132,13 @@ incluye: para usarlo en producción hace falta autorización formal del municipi
 
 ---
 Hecho para vecinos de Rafaela 💜
+
+## Tests y verificación
+
+```bash
+npm test          # unitarios (Vitest): tarifa por minuto, patentes, formato es-AR
+npm run typecheck # tsc --noEmit
+npx expo export --platform web   # build de producción web
+```
+
+Pendiente: los tests SQL y E2E de la pasada anterior aún no están versionados (ver `AUDIT.md`).

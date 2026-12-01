@@ -1,0 +1,45 @@
+# Seguridad
+
+Referencias: OWASP Top 10, OWASP API Security Top 10, OWASP ASVS. Este documento lista los
+controles implementados y los riesgos residuales conocidos. No declara certificación ni
+conformidad legal.
+
+## Controles implementados
+- **Autorización del lado servidor.** Cada operación sensible es una función `SECURITY DEFINER`
+  que verifica rol/propiedad con `auth.uid()`. El cliente no decide permisos.
+- **RLS en todas las tablas.** Un usuario sólo ve y modifica lo propio; el admin lo que le
+  corresponde. Verificado con tests de acceso permitido/denegado, incluso llamando la API directa (anti-IDOR/BOLA).
+- **Mínimo privilegio.** `credit_wallet` y funciones internas: sólo `service_role`. Columnas
+  sensibles de `profiles` (rol) no son editables por el usuario (grant por columna).
+- **Pagos.** Webhook de Mercado Pago con **firma HMAC-SHA256** validada; el estado y el monto se
+  leen de la API de MP (no del body); acreditación **idempotente** por `mp_payment_id`.
+- **Integridad de datos.** Saldo nunca negativo; una sesión activa por patente/box (índices
+  únicos parciales); dinero en centavos; constraints de formato (patente, código, montos).
+- **Auditoría.** `audit_log` registra acciones sensibles (infracciones, roles, verificadoras)
+  con actor, entidad, fecha y detalle. Inmutable desde la API; sólo lee el admin. No registra
+  contraseñas ni secretos.
+- **Secretos.** `.env*` fuera del repo; claves públicas (publishable) en el cliente; service_role
+  y tokens de MP sólo en el servidor (Edge Functions / Supabase secrets).
+- **Inyección.** Sin SQL dinámico con concatenación de entrada; `search_path` fijo en funciones.
+- **Throttle.** Alta de ciudadanos acotada por minuto (defensa en profundidad).
+
+## Nota sobre advisors de Supabase
+El linter marca las funciones `SECURITY DEFINER` como "ejecutables por anon/authenticated".
+Es **intencional**: son la API de negocio y **cada una aplica su propia autorización** antes de
+actuar (chequeo de rol o de propiedad). `register_citizen` es deliberadamente pública (alta de
+vecinos) y está acotada por throttle + unicidad de DNI.
+
+## Riesgos residuales / pendientes (externos)
+- ◻ **Leaked Password Protection (HIBP)**: habilitar en Supabase Auth (toggle de dashboard).
+- ◻ **Rate limiting de borde**: configurar en Supabase Auth settings y/o Cloudflare para auth y
+  RPC públicas. El throttle en DB es defensa en profundidad, no el control primario.
+- ◻ **Fortaleza de contraseña**: mínimo 6 caracteres; evaluar una política más estricta y 2FA
+  para el admin.
+- ◻ **Headers/CSP** del sitio web: configurar en Vercel para la superficie web.
+- ◻ **Revisión jurídica** (Ley 25.326) de tratamiento de datos personales antes de producción.
+- ◻ Secretos de Mercado Pago a cargar para habilitar pagos.
+
+## Modelo de autenticación (resumen)
+- Ciudadano: `dni<DNI>@ciudadano.zec` + contraseña (bcrypt en Supabase Auth).
+- Verificadora: `<codigo>@verificador.zec` + código (bcrypt). El código lo genera y entrega el admin.
+- Admin: email real + contraseña; acceso sólo por `/admin` (web).
