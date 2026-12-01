@@ -23,9 +23,10 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 
 ## Pendiente técnico (sin credenciales)
 - ◻ Portar tests SQL y E2E de /tmp al repo, sin credenciales.
-- ◻ Reemplazar throttle global de registro por límite por origen.
-- ◻ Retención de `signup_log` (pg_cron).
-- ◻ Configurar ESLint (`expo lint`) y ejecutarlo.
+- ✅ Throttle global de registro eliminado (050000) + test de regresión.
+- ◻ Límite de altas por IP (Edge Function `register-citizen` o WAF) — bloqueante.
+- ✅ `signup_log` eliminada: no hay retención que mantener.
+- ✅ ESLint configurado (`eslint.config.js`, `npm run lint`): 0 errores, 0 warnings. `expo lint` no corre en este entorno (proxy).
 - ◻ Rediseño visual por pantallas según DESIGN_SYSTEM (pendiente; no se afirma como terminado).
 
 ## Pendiente (requiere decisión o credenciales del municipio)

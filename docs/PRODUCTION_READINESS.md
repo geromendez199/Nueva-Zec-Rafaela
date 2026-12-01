@@ -15,7 +15,7 @@ no optimismo. "NV" = no verificado en este entorno.
 | Backend | 70 | 92 | Lógica en servidor, 24 asserts E2E PASS | — |
 | Arquitectura | 70 | 88 | Simple y mantenible; documentada | — |
 | Base de datos | 70 | 90 | RLS, constraints, índices, migraciones | — |
-| Seguridad | 60 | 85 | RLS/IDOR, webhook firmado, auditoría, throttle | HIBP + rate-limit borde (externos) |
+| Seguridad | 60 | 85 | RLS/IDOR, webhook firmado, auditoría, DoS de altas corregido | HIBP + rate-limit por IP en el borde (bloqueante) |
 | Privacidad | 45 | 70 | Minimización, auditoría sin secretos | Revisión jurídica Ley 25.326 |
 | Rendimiento | 60 | 85 | RLS optimizada, índices, Realtime | Métricas reales de campo (NV) |
 | Funcionalidad | 65 | 88 | CRUD real, sin mocks; pagos a falta de secretos | Pagos requieren secretos MP |

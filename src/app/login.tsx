@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useAuth } from '@/lib/auth';
 import { Txt } from '@/components/ui';

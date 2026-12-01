@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Txt } from '@/components/ui';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { useRefreshAll, useTransactions } from '@/lib/queries';
-import { colors, radius, space } from '@/lib/theme';
+import { colors, space } from '@/lib/theme';
 
 export default function Movimientos() {
   const txs = useTransactions();

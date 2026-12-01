@@ -8,17 +8,18 @@ import { costCents, elapsedMinutes, formatDuration, formatMoney, formatTime } fr
 import { useConfig, useSetAutoEnd, useStopParking } from '@/lib/queries';
 import type { ParkingSession } from '@/lib/types';
 
-function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(Date.now());
+/** Reloj para el cronómetro. Arranca en null y se fija en un efecto (render puro). */
+function useNow(startedAtIso: string, intervalMs = 1000) {
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(id);
   }, [intervalMs]);
-  return now;
+  return now ?? new Date(startedAtIso).getTime();
 }
 
 export function ActiveSessionCard({ session }: { session: ParkingSession }) {
-  const now = useNow();
+  const now = useNow(session.started_at);
   const stop = useStopParking();
   const setAutoEnd = useSetAutoEnd();
   const config = useConfig();

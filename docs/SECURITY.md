@@ -21,18 +21,19 @@ conformidad legal.
 - **Secretos.** `.env*` fuera del repo; claves públicas (publishable) en el cliente; service_role
   y tokens de MP sólo en el servidor (Edge Functions / Supabase secrets).
 - **Inyección.** Sin SQL dinámico con concatenación de entrada; `search_path` fijo en funciones.
-- **Throttle.** Alta de ciudadanos acotada por minuto (defensa en profundidad).
+- **Altas.** Sin throttle global: un contador compartido permitía bloquear el registro de todos los vecinos (corregido en la migración 050000). El límite por origen se implementa en el borde (ver riesgos).
 
 ## Nota sobre advisors de Supabase
 El linter marca las funciones `SECURITY DEFINER` como "ejecutables por anon/authenticated".
 Es **intencional**: son la API de negocio y **cada una aplica su propia autorización** antes de
 actuar (chequeo de rol o de propiedad). `register_citizen` es deliberadamente pública (alta de
-vecinos) y está acotada por throttle + unicidad de DNI.
+vecinos). Su abuso se controla con la unicidad de DNI y, antes de producción, con rate limiting por IP en el borde.
 
 ## Riesgos residuales / pendientes (externos)
 - ◻ **Leaked Password Protection (HIBP)**: habilitar en Supabase Auth (toggle de dashboard).
-- ◻ **Rate limiting de borde**: configurar en Supabase Auth settings y/o Cloudflare para auth y
-  RPC públicas. El throttle en DB es defensa en profundidad, no el control primario.
+- ◻ **Rate limiting de borde (bloqueante para producción)**: `register_citizen` es un RPC público que
+  no recibe la IP del cliente, por lo que no puede limitarse por origen desde SQL. Requiere una Edge Function
+  `register-citizen` con límite por IP (hash) o un WAF delante. No implementado ni desplegado.
 - ◻ **Fortaleza de contraseña**: mínimo 6 caracteres; evaluar una política más estricta y 2FA
   para el admin.
 - ◻ **Headers/CSP** del sitio web: configurar en Vercel para la superficie web.

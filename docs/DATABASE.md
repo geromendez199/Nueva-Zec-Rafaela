@@ -24,7 +24,7 @@ erDiagram
 - **parking_sessions** — `plate`, `box_code`, `started_at`, `auto_end_at`, `ended_at`, `status`, `end_reason`, `price_per_hour_cents`, `charged_cents`. Índices únicos parciales: una sesión activa por patente y por box.
 - **infractions** — `plate`, `box_code`, `inspector_id`, `observations`, `had_active_session`, `status` (`pendiente`/`enviada`/`anulada`), `lat`/`lng`.
 - **audit_log** — `actor_id`, `action`, `entity`, `entity_id`, `detail` (jsonb), `created_at`. Inmutable desde la API; sólo lee el admin.
-- **signup_log** — marcas de alta para el throttle (sin acceso por API).
+- **signup_log** — eliminada en la migración 050000 (sólo servía al throttle global retirado).
 
 ## Funciones (API de negocio)
 | Función | Rol | Qué hace |
@@ -34,7 +34,7 @@ erDiagram
 | `set_auto_end(session, enabled)` | authenticated | Activa/desactiva fin automático |
 | `check_plate(plate)` | inspector/admin | ¿La patente está pagando? |
 | `report_infraction(plate, box, obs, lat, lng)` | inspector/admin | Registra auto sin pago |
-| `register_citizen(dni, pass, nombre, tel, patente)` | anon | Alta de ciudadano (con throttle) |
+| `register_citizen(dni, pass, nombre, tel, patente)` | anon | Alta de ciudadano (sin límite por origen: ver SECURITY.md) |
 | `admin_create_verifier(nombre)` | admin | Crea verificadora y devuelve su código |
 | `admin_regen_code(user_id)` | admin | Regenera el código de una verificadora |
 | `admin_list_verifiers()` / `admin_list_infractions(status)` / `admin_list_users()` | admin | Listados |

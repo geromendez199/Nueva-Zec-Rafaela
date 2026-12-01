@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Card, Header, Screen, Txt } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useProfile } from '@/lib/queries';
-import { colors, radius, space } from '@/lib/theme';
+import { colors, space } from '@/lib/theme';
 
 type Row = { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; danger?: boolean };
 

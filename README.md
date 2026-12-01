@@ -136,9 +136,11 @@ Hecho para vecinos de Rafaela 💜
 ## Tests y verificación
 
 ```bash
-npm test          # unitarios (Vitest): tarifa por minuto, patentes, formato es-AR
-npm run typecheck # tsc --noEmit
+npm test              # unitarios (Vitest): tarifa por minuto, patentes, formato es-AR
+npm run typecheck     # tsc --noEmit
+npm run lint          # ESLint (config Expo)
+npm run test:sql      # reglas de negocio y RLS sobre PostgreSQL descartable (requiere psql + PGHOST/PGPORT/PGUSER)
 npx expo export --platform web   # build de producción web
 ```
 
-Pendiente: los tests SQL y E2E de la pasada anterior aún no están versionados (ver `AUDIT.md`).
+Los tests E2E de navegador de la pasada anterior todavía no están versionados (ver `AUDIT.md`).

@@ -9,7 +9,7 @@ import { CurbPaint } from '@/components/CurbPaint';
 import { Button, Txt, PlateBadge } from '@/components/ui';
 import { useActiveSession, useConfig, useStartParking, useVehicles, useWallet } from '@/lib/queries';
 import { formatMoney } from '@/lib/format';
-import { colors, font, radius, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 
 const BOX_LEN = 4;
 

@@ -22,8 +22,9 @@ boxes, sesiones de estacionamiento, infracciones, auditoría.
 - ✅ **P1** Pagos idempotentes (`credit_wallet` por `mp_payment_id`) y webhook de Mercado Pago con **firma HMAC** validada.
 - ✅ **P2** Sin saldo negativo posible (cobro acotado al saldo); una sola sesión activa por patente y por box (índices únicos parciales).
 - ✅ **P2** Auditoría funcional (`audit_log`) con triggers: alta/estado de infracciones, cambios de rol, alta/regeneración de verificadoras. Inmutable desde la API; solo lee el admin.
-- ◻ **P1** Throttle de registro **global** (60 altas/min para todo el sistema): permite bloquear el alta de todos los vecinos con un script. Reemplazar por límite por origen en el borde (Supabase Auth / Cloudflare). Mientras tanto se mantiene como freno de emergencia.
-- ◻ **P2** `signup_log` crece sin límite: falta job de retención (pg_cron) para purgar registros de más de 1 día.
+- ✅ **P1** Throttle de registro **global** eliminado (migración 050000): permitía bloquear el alta de todos los vecinos. Verificado por test de regresión (`supabase/tests`).
+- ◻ **P1 (bloqueante)** Altas sin límite por origen: `register_citizen` no recibe la IP. Requiere Edge Function con límite por IP o WAF antes de producción.
+- ✅ **P2** `signup_log` eliminada (sólo guardaba marcas de tiempo del throttle retirado).
 - ◻ **P2** Código de verificadora guardado en texto plano en `profiles.access_code` (el admin debe verlo para entregarlo). Evaluar hash + mostrarlo sólo al generarlo.
 - ✅ **P2** Unicidad por DNI.
 - ✅ **P3** `search_path` fijo en todas las funciones (incluye `extensions` para pgcrypto).

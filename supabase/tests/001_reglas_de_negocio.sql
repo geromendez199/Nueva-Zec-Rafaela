@@ -1,0 +1,143 @@
+-- Suite de reglas de negocio y acceso. Se ejecuta dentro de una transacción que se revierte:
+-- no deja datos. Requiere el esquema de Supabase simulado (ver supabase/tests/local/).
+\set ON_ERROR_STOP on
+begin;
+
+create or replace function pg_temp.check(p_name text, p_ok boolean) returns void language plpgsql as $$
+begin
+  if not p_ok then raise exception 'FALLO: %', p_name; end if;
+  raise notice 'OK: %', p_name;
+end $$;
+
+create or replace function pg_temp.expect_error(p_name text, p_sql text, p_msg_like text default '%') returns void language plpgsql as $$
+begin
+  execute p_sql;
+  raise exception 'FALLO: % (no lanzó error)', p_name;
+exception when others then
+  if sqlerrm like 'FALLO:%' then raise; end if;
+  if sqlerrm not like p_msg_like then raise exception 'FALLO: % (error inesperado: %)', p_name, sqlerrm; end if;
+  raise notice 'OK: %', p_name;
+end $$;
+
+-- ── Usuarios de prueba (creados como superusuario; el trigger crea perfil y billetera)
+insert into auth.users (id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'admin@test.local', '', '{}', '{}', now(), now()),
+  ('aaaaaaaa-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'a@ciudadano.zec', '', '{}', '{}', now(), now()),
+  ('aaaaaaaa-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'b@ciudadano.zec', '', '{}', '{}', now(), now()),
+  ('aaaaaaaa-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'c@ciudadano.zec', '', '{}', '{}', now(), now());
+update public.profiles set role = 'admin' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+insert into public.vehicles (id, user_id, plate) values
+  ('bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000002', 'AB123CD');
+insert into public.parking_boxes (code, zone, active) values ('0001', 'Centro', true) on conflict do nothing;
+update public.wallets set balance_cents = 100000 where user_id = 'aaaaaaaa-0000-0000-0000-000000000002';
+update public.wallets set balance_cents = 1000   where user_id = 'aaaaaaaa-0000-0000-0000-000000000003';
+
+-- 1. Tarifa por minuto
+select pg_temp.check('30 min = $290,84', public._cost_cents(30, 58168) = 29084);
+select pg_temp.check('60 min = $581,68', public._cost_cents(60, 58168) = 58168);
+
+-- 2. Alta de ciudadano: válida, y rechazos de validación
+set local role anon;
+select public.register_citizen('30111222', 'clave123', 'Ana Test', '3411234567', 'AB123CD');
+reset role;
+select pg_temp.check('alta ciudadano crea billetera',
+  exists (select 1 from public.wallets w join auth.users u on u.id = w.user_id where u.email = 'dni30111222@ciudadano.zec'));
+set local role anon;
+select pg_temp.expect_error('alta con DNI duplicado', $$select public.register_citizen('30111222','clave123','Otra','3411234567','AB123CD')$$, '%Ya existe%');
+select pg_temp.expect_error('alta con DNI inválido', $$select public.register_citizen('12AB','clave123','X','3411','AB123CD')$$, '%DNI inválido%');
+select pg_temp.expect_error('alta con contraseña corta', $$select public.register_citizen('30333444','123','X','3411','AB123CD')$$, '%al menos 6%');
+select pg_temp.expect_error('alta con patente inválida', $$select public.register_citizen('30555666','clave123','X','3411','ZZ')$$, '%patente%');
+reset role;
+
+-- 3. Ráfaga de altas de otros vecinos no debe bloquear una alta legítima (regresión del throttle global)
+set local role anon;
+do $$ begin
+  for i in 1..70 loop
+    perform public.register_citizen('31' || lpad(i::text, 6, '0'), 'clave123', 'Vecino ' || i, '3411234567', 'CD456EF');
+  end loop;
+end $$;
+select public.register_citizen('30777888', 'clave123', 'Nuevo Vecino', '3411234567', 'CD456EF');
+reset role;
+select pg_temp.check('alta de otro vecino tras ráfaga queda creada',
+  exists (select 1 from auth.users where email = 'dni30777888@ciudadano.zec'));
+
+-- 4. Sólo el admin crea verificadoras
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', true);
+select pg_temp.expect_error('ciudadano no puede crear verificadora',
+  $$select public.admin_create_verifier('Intruso')$$, '%Solo un administrador%');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+select pg_temp.check('admin crea verificadora con código ZEC+10 hex',
+  (select public.admin_create_verifier('Inspectora Prueba')) ~ '^ZEC[0-9A-F]{10}$');
+reset role;
+select pg_temp.check('la creación de verificadora queda auditada',
+  exists (select 1 from public.audit_log where action = 'verifier.created'));
+
+-- 5. Estacionar, fraccionar por minuto y cobrar
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', true);
+create temp table s1 as select * from public.start_parking('bbbbbbbb-0000-0000-0000-000000000002', '1', false);
+reset role;
+update public.parking_sessions set started_at = now() - interval '30 minutes' where id = (select id from s1);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', true);
+create temp table s1f as select * from public.stop_parking((select id from s1));
+reset role;
+select pg_temp.check('30 min cobra $290,84', (select charged_cents from s1f) = 29084);
+select pg_temp.check('saldo descontado correctamente', (select balance_cents from public.wallets where user_id = 'aaaaaaaa-0000-0000-0000-000000000002') = 70916);
+
+-- 6. Nunca saldo negativo: el cobro se acota al saldo disponible
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', true);
+reset role;
+insert into public.vehicles (id, user_id, plate) values ('bbbbbbbb-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000003', 'CD456EF');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', true);
+select pg_temp.expect_error('saldo menor al mínimo bloquea el inicio',
+  $$select public.start_parking('bbbbbbbb-0000-0000-0000-000000000003', '1', false)$$, '%Saldo insuficiente%');
+reset role;
+update public.wallets set balance_cents = 10000 where user_id = 'aaaaaaaa-0000-0000-0000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', true);
+create temp table s3 as select * from public.start_parking('bbbbbbbb-0000-0000-0000-000000000003', '1', false);
+reset role;
+update public.parking_sessions set started_at = now() - interval '2 hours' where id = (select id from s3);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', true);
+create temp table s3f as select * from public.stop_parking((select id from s3));
+reset role;
+select pg_temp.check('cobro acotado al saldo, sin saldo negativo',
+  (select balance_cents from public.wallets where user_id = 'aaaaaaaa-0000-0000-0000-000000000003') = 0);
+
+-- 7. Aislamiento entre usuarios (RLS)
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', true);
+select pg_temp.check('usuario B no ve sesiones de A',
+  (select count(*) from public.parking_sessions where user_id = 'aaaaaaaa-0000-0000-0000-000000000002') = 0);
+select pg_temp.check('usuario B no ve la billetera de A',
+  (select count(*) from public.wallets where user_id = 'aaaaaaaa-0000-0000-0000-000000000002') = 0);
+select pg_temp.expect_error('usuario B no puede iniciar con vehículo de A',
+  $$select public.start_parking('bbbbbbbb-0000-0000-0000-000000000002', '1', false)$$, '%Vehículo no encontrado%');
+select pg_temp.expect_error('ciudadano no puede consultar patentes',
+  $$select * from public.check_plate('AB123CD')$$, '%Sin permisos%');
+select pg_temp.check('ciudadano no puede leer la auditoría',
+  (select count(*) from public.audit_log) = 0);
+reset role;
+
+-- 8. Acreditación de saldo: idempotente y sólo con service_role
+select pg_temp.check('primera acreditación MP aplica', public.credit_wallet('aaaaaaaa-0000-0000-0000-000000000002', 50000, 'mp-test-1'));
+select pg_temp.check('reintento de la misma acreditación no duplica', not public.credit_wallet('aaaaaaaa-0000-0000-0000-000000000002', 50000, 'mp-test-1'));
+select pg_temp.check('saldo acreditado una sola vez (70916 + 50000)',
+  (select balance_cents from public.wallets where user_id = 'aaaaaaaa-0000-0000-0000-000000000002') = 120916);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', true);
+select pg_temp.expect_error('ciudadano no puede acreditarse saldo', $$select public.credit_wallet('aaaaaaaa-0000-0000-0000-000000000002', 999999, 'mp-hack')$$, '%permission denied%');
+reset role;
+-- Billetera inexistente: no debe reportar éxito con el pago perdido
+delete from public.wallets where user_id = 'aaaaaaaa-0000-0000-0000-000000000004';
+select pg_temp.expect_error('acreditar a usuario sin billetera falla explícitamente',
+  $$select public.credit_wallet('aaaaaaaa-0000-0000-0000-000000000004', 5000, 'mp-sin-billetera')$$, '%billetera%');
+
+rollback;
+\echo 'SUITE 001: fin (rollback aplicado)'
