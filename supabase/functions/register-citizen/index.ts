@@ -10,7 +10,8 @@ import {
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const IP_HASH_SALT = Deno.env.get('IP_HASH_SALT')!;
+// Sal del hash de IP: IP_HASH_SALT si está definida; si no, la service key (secreta, inyectada por Supabase).
+const IP_HASH_SALT = Deno.env.get('IP_HASH_SALT') ?? SERVICE_KEY;
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
