@@ -1,17 +1,18 @@
 import { useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { Glass, Txt, SafeScreen } from '@/components/ui';
+import { Logo } from '@/components/Logo';
 import { colors, font, radius, space } from '@/lib/theme';
 
 type Mode = 'login' | 'register' | 'code';
 
-// Isotipo oficial de Rafaela (pétalos sobre amarillo), como ícono redondeado con sombra suave.
+// Isotipo oficial de Rafaela (vector), como ícono redondeado con sombra suave.
 function Brand({ small }: { small?: boolean }) {
   const size = small ? 84 : 116;
   return (
     <View style={[s.logoShadow, { width: size, height: size, borderRadius: size * 0.24 }]}>
-      <Image source={require('../../assets/logo.png')} style={{ width: size, height: size, borderRadius: size * 0.24 }} accessibilityLabel="Nueva ZEC Rafaela" />
+      <Logo size={size} />
     </View>
   );
 }
