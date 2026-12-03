@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Txt, PlateBadge, SafeScreen } from '@/components/ui';
@@ -9,6 +9,7 @@ import {
   useSetVerifierActive, useUpdateInfractionStatus, useUpdateVerifier,
 } from '@/lib/queries';
 import { formatDateTime } from '@/lib/format';
+import { evidenceUrl, mapsUrl } from '@/lib/evidence';
 import { colors, font, radius, space } from '@/lib/theme';
 
 export default function Admin() {
@@ -102,6 +103,7 @@ function Infracciones() {
           <Txt style={s.meta}>Verificó: {i.inspector_name ?? '—'}</Txt>
           {i.observations ? <Txt style={s.obs}>“{i.observations}”</Txt> : null}
           {i.had_active_session ? <Txt style={s.warnText}>⚠ Tenía sesión activa al registrarse</Txt> : null}
+          <Evidence photoPath={i.photo_path} lat={i.lat} lng={i.lng} />
           {i.status === 'pendiente' && (
             <View style={s.actions}>
               <Pressable style={s.actSent} onPress={() => update.mutate({ id: i.id, status: 'enviada' })}>
@@ -116,6 +118,27 @@ function Infracciones() {
         </Card>
       ))}
     </ScrollView>
+  );
+}
+
+function Evidence({ photoPath, lat, lng }: { photoPath?: string | null; lat?: number | null; lng?: number | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!photoPath && lat == null) return <Txt style={s.meta}>Sin foto ni ubicación</Txt>;
+  const show = async () => {
+    setBusy(true);
+    const u = await evidenceUrl(photoPath!);
+    setBusy(false);
+    if (u) setUrl(u); else Alert.alert('Foto', 'No se pudo cargar la foto.');
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+        {photoPath ? <Txt weight="bold" style={s.link} onPress={url ? () => setUrl(null) : show}>{busy ? 'Cargando…' : url ? '📷 Ocultar foto' : '📷 Ver foto'}</Txt> : null}
+        {lat != null && lng != null ? <Txt weight="bold" style={s.link} onPress={() => Linking.openURL(mapsUrl(lat, lng))}>📍 Ver en el mapa</Txt> : null}
+      </View>
+      {url ? <Image source={{ uri: url }} style={{ width: '100%', height: 260, borderRadius: radius.md, backgroundColor: colors.concrete }} resizeMode="contain" accessibilityLabel="Foto de la infracción" /> : null}
+    </View>
   );
 }
 
@@ -278,6 +301,7 @@ const s = StyleSheet.create({
   head: { width: '100%', maxWidth: 760, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingTop: space.md },
   headTitle: { fontSize: 22, color: colors.text },
   logout: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center' },
+  link: { color: colors.primary, textDecorationLine: 'underline', fontSize: 14 },
   tabs: { width: '100%', maxWidth: 760, alignSelf: 'center', flexDirection: 'row', gap: 8, padding: space.md },
   tab: { flex: 1, paddingVertical: 12, borderRadius: radius.pill, backgroundColor: colors.primarySoft, alignItems: 'center' },
   tabOn: { backgroundColor: colors.primary },

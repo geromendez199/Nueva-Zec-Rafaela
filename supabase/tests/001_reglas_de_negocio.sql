@@ -286,5 +286,25 @@ select pg_temp.expect_error('pasados 15 minutos sólo el administrador anula',
   $$select public.inspector_cancel_infraction(current_setting('t.inf')::uuid)$$, '%15 minutos%');
 reset role;
 
+
+-- 13. Evidencia: ubicación validada y foto sólo dentro de la carpeta propia
+select set_config('request.jwt.claim.sub', current_setting('t.i1'), true);
+set local role authenticated;
+select pg_temp.expect_error('ubicación incompleta', $$select public.report_infraction('ZZ222ZZ', null, null, -31.25, null)$$, '%latitud y longitud%');
+select pg_temp.expect_error('ubicación fuera de rango', $$select public.report_infraction('ZZ222ZZ', null, null, 95, 10)$$, '%Ubicación inválida%');
+select pg_temp.expect_error('foto fuera de la carpeta del inspector',
+  $$select public.report_infraction('ZZ222ZZ', null, null, null, null, 'aaaaaaaa-0000-0000-0000-000000000002/abcdefgh12.jpg')$$, '%Foto inválida%');
+select pg_temp.expect_error('foto con extensión no permitida',
+  $$select public.report_infraction('ZZ222ZZ', null, null, null, null, current_setting('t.i1') || '/abcdefgh12.exe')$$, '%Foto inválida%');
+select public.report_infraction('ZZ222ZZ', '1', null, -31.2519, -61.4867, current_setting('t.i1') || '/abcdefgh12.jpg');
+reset role;
+select pg_temp.check('la infracción guarda ubicación y foto',
+  (select lat = -31.2519 and lng = -61.4867 and photo_path = current_setting('t.i1') || '/abcdefgh12.jpg' from public.infractions where plate = 'ZZ222ZZ'));
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+select pg_temp.check('el admin ve foto y ubicación en su listado',
+  (select photo_path is not null and lat is not null from public.admin_list_infractions() where plate = 'ZZ222ZZ'));
+reset role;
+
 rollback;
 \echo 'SUITE 001: fin (rollback aplicado)'

@@ -49,6 +49,9 @@ export type Infraction = {
   status: 'pendiente' | 'enviada' | 'anulada';
   created_at: string;
   inspector_name?: string;
+  photo_path?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export type AdminUser = {

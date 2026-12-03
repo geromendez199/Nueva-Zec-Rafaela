@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, PlateBadge, Screen, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { getCoords, mapsUrl, takeEvidencePhoto, uploadEvidence, type Coords } from '@/lib/evidence';
 import { useCancelInfraction, useMyInfractions, useProfile, useReportInfraction, type MyInfraction } from '@/lib/queries';
 import { isValidPlate, normalizePlate, formatTime, formatDateTime } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
@@ -67,11 +68,16 @@ function PlateCheck() {
   const [box, setBox] = useState('');
   const [reported, setReported] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [coords, setCoords] = useState<Coords | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [sending, setSending] = useState(false);
+  const { session } = useAuth();
   const report = useReportInfraction();
 
   const run = async (raw: string) => {
     const p = normalizePlate(raw);
-    setError(null); setRes(null); setReported(false); setObs('');
+    setError(null); setRes(null); setReported(false); setObs(''); setPhoto(null); setCoords(null);
     if (!isValidPlate(p)) return setError('Patente inválida');
     setPlate(p); setLoading(true);
     try {
@@ -81,6 +87,7 @@ function PlateCheck() {
       if (!row) throw new Error('Sin respuesta');
       setRes({ ...row, plate: p });
       setBox(row.box_code ?? '');
+      if (!row.active && row.recent_infractions === 0) locate();
       setRecent((r) => [p, ...r.filter((x) => x !== p)].slice(0, 6));
       Haptics.notificationAsync(row.active ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
     } catch (e: any) {
@@ -90,14 +97,35 @@ function PlateCheck() {
     }
   };
 
-  const submit = () =>
-    report.mutate(
-      { plate: res!.plate, boxCode: box.trim() || undefined, observations: obs.trim() || undefined },
-      {
-        onSuccess: () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); setReported(true); },
-        onError: (e) => Alert.alert('No se pudo registrar', e.message),
-      }
-    );
+  const locate = async () => {
+    setLocating(true);
+    setCoords(await getCoords());
+    setLocating(false);
+  };
+
+  const addPhoto = async () => {
+    try {
+      const uri = await takeEvidencePhoto();
+      if (uri) setPhoto(uri);
+    } catch (e: any) {
+      Alert.alert('Foto', e?.message ?? 'No se pudo abrir la cámara');
+    }
+  };
+
+  const submit = async () => {
+    setSending(true);
+    try {
+      const photoPath = photo && session ? await uploadEvidence(photo, session.user.id) : undefined;
+      const pos = coords ?? (await getCoords());
+      await report.mutateAsync({ plate: res!.plate, boxCode: box.trim() || undefined, observations: obs.trim() || undefined, lat: pos?.lat, lng: pos?.lng, photoPath });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setReported(true);
+    } catch (e: any) {
+      Alert.alert('No se pudo registrar', e?.message ?? 'Intentá de nuevo');
+    } finally {
+      setSending(false);
+    }
+  };
 
   const canFine = !!res && !res.active && !reported && res.recent_infractions === 0;
 
@@ -148,7 +176,18 @@ function PlateCheck() {
           <Txt weight="bold" style={s.formTitle}>Registrar infracción</Txt>
           <TextInput value={box} onChangeText={(v) => setBox(v.replace(/\D/g, '').slice(0, 4))} placeholder="Box (opcional)" placeholderTextColor={colors.muted} style={s.boxInput} keyboardType="number-pad" accessibilityLabel="Box" />
           <TextInput value={obs} onChangeText={setObs} placeholder="Observaciones (opcional): lugar, detalle del vehículo…" placeholderTextColor={colors.muted} style={s.obs} multiline maxLength={500} accessibilityLabel="Observaciones" />
-          <Button label="Registrar auto sin pago" variant="danger" icon="document-text-outline" onPress={submit} loading={report.isPending} />
+          <View style={s.evRow}>
+            <Pressable onPress={addPhoto} style={s.evBtn} accessibilityRole="button" accessibilityLabel="Sacar foto de evidencia">
+              <Ionicons name="camera-outline" size={20} color={colors.text} />
+              <Txt weight="bold" style={s.evText}>{photo ? 'Cambiar foto' : 'Sacar foto'}</Txt>
+            </Pressable>
+            <Pressable onPress={locate} style={s.evBtn} accessibilityRole="button" accessibilityLabel="Actualizar ubicación">
+              <Ionicons name={coords ? 'location' : 'location-outline'} size={20} color={coords ? colors.success : colors.text} />
+              <Txt weight="bold" style={s.evText}>{locating ? 'Ubicando…' : coords ? 'Ubicación lista' : 'Sin ubicación'}</Txt>
+            </Pressable>
+          </View>
+          {photo ? <Image source={{ uri: photo }} style={s.preview} accessibilityLabel="Vista previa de la foto" /> : null}
+          <Button label="Registrar auto sin pago" variant="danger" icon="document-text-outline" onPress={submit} loading={sending} />
         </Card>
       )}
 
@@ -239,6 +278,10 @@ function Mine({ list, loading, error }: { list?: MyInfraction[]; loading: boolea
           </View>
           <Txt style={s.resultMeta}>{formatDateTime(i.created_at)}{i.box_code ? ` · box ${i.box_code}` : ''}</Txt>
           {i.observations ? <Txt style={{ color: colors.text }}>{i.observations}</Txt> : null}
+          <View style={s.evRow}>
+            {i.photo_path ? <Txt style={s.resultMeta}>📷 con foto</Txt> : null}
+            {i.lat != null && i.lng != null ? <Txt style={[s.resultMeta, { textDecorationLine: 'underline' }]} onPress={() => Linking.openURL(mapsUrl(i.lat!, i.lng!))}>📍 ver en el mapa</Txt> : null}
+          </View>
           {canCancel(i) && <Button label="Anular (error mío)" variant="outline" icon="close-circle-outline" onPress={() => askCancel(i)} loading={cancel.isPending && cancel.variables === i.id} />}
         </Card>
       ))}
@@ -277,6 +320,10 @@ const s = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center', paddingVertical: space.sm },
   statNum: { fontSize: 24, color: colors.text },
   statLabel: { fontSize: 12, color: colors.muted },
+  evRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: space.sm },
+  evBtn: { flex: 1, minWidth: 130, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.border },
+  evText: { fontSize: 13, color: colors.text },
+  preview: { width: '100%', height: 180, borderRadius: radius.md, marginBottom: space.md, backgroundColor: colors.concrete },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   badgeText: { color: colors.white, fontSize: 11 },

@@ -38,7 +38,9 @@
           "imageWidth": 200
         }
       ],
-      "expo-font"
+      "expo-font",
+      ["expo-image-picker", { "cameraPermission": "Permite sacar la foto de evidencia de una infracción." }],
+      ["expo-location", { "locationWhenInUsePermission": "Permite registrar el lugar donde se constata una infracción." }]
     ],
     "experiments": {
       "typedRoutes": true
