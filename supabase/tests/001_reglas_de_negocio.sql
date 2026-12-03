@@ -226,5 +226,65 @@ select pg_temp.check('eliminar conserva la infracción sin verificadora asignada
 select pg_temp.check('la gestión de verificadoras queda auditada',
   (select count(*) from public.audit_log where action in ('verifier.updated','verifier.disabled','verifier.enabled','verifier.deleted')) = 4);
 
+-- 12. Opciones de inspectores: verificación, consulta por box, integridad y anulación
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+select public.admin_create_verifier('Inspector Opciones');
+select public.admin_create_verifier('Inspector Otro');
+reset role;
+select set_config('t.i1', (select id::text from public.profiles where full_name = 'Inspector Opciones'), true);
+select set_config('t.i2', (select id::text from public.profiles where full_name = 'Inspector Otro'), true);
+
+-- el ciudadano A estaciona AB123CD en el box 0001
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', true);
+select public.start_parking('bbbbbbbb-0000-0000-0000-000000000002', '0001', false);
+select pg_temp.expect_error('ciudadano no consulta boxes', $$select * from public.check_box('1')$$, '%Sin permisos%');
+reset role;
+
+select set_config('request.jwt.claim.sub', current_setting('t.i1'), true);
+set local role authenticated;
+select pg_temp.check('check_plate: patente que paga figura activa con su box',
+  (select active and box_code = '0001' and recent_infractions = 0 from public.check_plate('ab-123 cd')));
+select pg_temp.check('check_plate: patente que no paga figura inactiva',
+  (select not active and last_ended_at is null from public.check_plate('ZZ111ZZ')));
+select pg_temp.check('check_box: box ocupado devuelve la patente',
+  (select occupied and plate = 'AB123CD' from public.check_box('1')));
+select pg_temp.check('check_box: box inexistente se informa sin error',
+  (select not exists_box from public.check_box('9999')));
+select pg_temp.expect_error('check_box rechaza texto', $$select * from public.check_box('abc')$$, '%Box inválido%');
+select pg_temp.expect_error('no se multa a quien está pagando', $$select public.report_infraction('AB123CD')$$, '%está pagando%');
+select pg_temp.expect_error('patente inválida', $$select public.report_infraction('XX')$$, '%Patente inválida%');
+select pg_temp.expect_error('box inexistente', $$select public.report_infraction('ZZ111ZZ', '9999')$$, '%no existe%');
+select pg_temp.expect_error('observaciones demasiado largas', $$select public.report_infraction('ZZ111ZZ', null, repeat('x', 501))$$, '%500%');
+select public.report_infraction('zz-111-zz', '1', '  sin cartel ');
+select pg_temp.expect_error('no se duplica la infracción en 60 minutos', $$select public.report_infraction('ZZ111ZZ')$$, '%ya tiene una infracción%');
+select pg_temp.check('check_plate informa infracciones recientes',
+  (select recent_infractions = 1 and last_infraction_at is not null from public.check_plate('ZZ111ZZ')));
+select pg_temp.check('la infracción se guarda normalizada (box con ceros, observación recortada, sin pago)',
+  (select box_code = '0001' and observations = 'sin cartel' and not had_active_session from public.infractions where plate = 'ZZ111ZZ'));
+reset role;
+
+-- anulación: sólo propias, pendientes y dentro de 15 minutos
+select set_config('t.inf', (select id::text from public.infractions where plate = 'ZZ111ZZ'), true);
+select set_config('request.jwt.claim.sub', current_setting('t.i2'), true);
+set local role authenticated;
+select pg_temp.expect_error('otro inspector no anula infracciones ajenas',
+  $$select public.inspector_cancel_infraction(current_setting('t.inf')::uuid)$$, '%no encontrada%');
+reset role;
+select set_config('request.jwt.claim.sub', current_setting('t.i1'), true);
+set local role authenticated;
+select public.inspector_cancel_infraction(current_setting('t.inf')::uuid);
+select pg_temp.expect_error('no se anula dos veces',
+  $$select public.inspector_cancel_infraction(current_setting('t.inf')::uuid)$$, '%pendientes%');
+reset role;
+select pg_temp.check('anular deja la infracción en estado anulada',
+  (select status = 'anulada' from public.infractions where id = current_setting('t.inf')::uuid));
+update public.infractions set created_at = now() - interval '20 minutes', status = 'pendiente' where id = current_setting('t.inf')::uuid;
+set local role authenticated;
+select pg_temp.expect_error('pasados 15 minutos sólo el administrador anula',
+  $$select public.inspector_cancel_infraction(current_setting('t.inf')::uuid)$$, '%15 minutos%');
+reset role;
+
 rollback;
 \echo 'SUITE 001: fin (rollback aplicado)'

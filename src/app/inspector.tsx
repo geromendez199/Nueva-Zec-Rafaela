@@ -1,41 +1,88 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Button, Screen, Txt } from '@/components/ui';
+import { Button, Card, PlateBadge, Screen, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { useProfile, useReportInfraction } from '@/lib/queries';
-import { isValidPlate, normalizePlate, formatTime } from '@/lib/format';
+import { useCancelInfraction, useMyInfractions, useProfile, useReportInfraction, type MyInfraction } from '@/lib/queries';
+import { isValidPlate, normalizePlate, formatTime, formatDateTime } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
 
-type Result = { active: boolean; box_code: string | null; started_at: string | null; auto_end_at: string | null; plate: string };
+type Tab = 'plate' | 'box' | 'mine';
+type PlateRes = {
+  plate: string; active: boolean; box_code: string | null; started_at: string | null; auto_end_at: string | null;
+  last_ended_at: string | null; last_end_reason: string | null; recent_infractions: number; last_infraction_at: string | null;
+};
+type BoxRes = { box_code: string; zone: string | null; exists_box: boolean; occupied: boolean; plate: string | null; started_at: string | null; auto_end_at: string | null };
+
+const END_LABEL: Record<string, string> = { manual: 'finalizó', auto_timer: 'cortó por tiempo', no_balance: 'cortó sin saldo', max_time: 'cortó por tiempo máximo' };
+const ago = (iso: string) => Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+const first = <T,>(d: unknown): T | undefined => (Array.isArray(d) ? d[0] : d) as T | undefined;
 
 export default function Inspector() {
   const { signOut } = useAuth();
   const profile = useProfile();
+  const mine = useMyInfractions();
+  const [tab, setTab] = useState<Tab>('plate');
+  const today = (mine.data ?? []).filter((i) => i.status !== 'anulada' && new Date(i.created_at).toDateString() === new Date().toDateString()).length;
+
+  return (
+    <Screen>
+      <View style={s.topBar}>
+        <View style={{ flex: 1 }}>
+          <Txt weight="extrabold" style={s.topTitle}>Verificación</Txt>
+          <Txt style={s.topSub}>{profile.data?.full_name ?? 'Personal de control'} · hoy {today} infracción{today === 1 ? '' : 'es'}</Txt>
+        </View>
+        {/* Cierre de sesión directo: sin diálogo que pueda fallar según la plataforma. */}
+        <Pressable onPress={() => { signOut(); }} hitSlop={10} style={s.logout} accessibilityRole="button" accessibilityLabel="Cerrar sesión">
+          <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+          <Txt weight="bold" style={s.logoutText}>Salir</Txt>
+        </Pressable>
+      </View>
+
+      <View style={s.tabs}>
+        {([['plate', 'Patente', 'car-outline'], ['box', 'Box', 'grid-outline'], ['mine', 'Mis infracciones', 'document-text-outline']] as const).map(([k, label, icon]) => (
+          <Pressable key={k} onPress={() => setTab(k)} style={[s.tab, tab === k && s.tabOn]} accessibilityRole="tab">
+            <Ionicons name={icon} size={16} color={tab === k ? colors.white : colors.text} />
+            <Txt weight="bold" style={[s.tabText, tab === k && { color: colors.white }]} numberOfLines={1}>{label}</Txt>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === 'plate' && <PlateCheck />}
+      {tab === 'box' && <BoxCheck onPlate={() => setTab('plate')} />}
+      {tab === 'mine' && <Mine list={mine.data} loading={mine.isLoading} error={mine.isError ? (mine.error as Error).message : null} />}
+    </Screen>
+  );
+}
+
+function PlateCheck() {
   const [plate, setPlate] = useState('');
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [res, setRes] = useState<PlateRes | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [obs, setObs] = useState('');
+  const [box, setBox] = useState('');
   const [reported, setReported] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
   const report = useReportInfraction();
 
-  const reset = () => { setResult(null); setReported(false); setObs(''); setError(null); };
-
-  const check = async () => {
-    setError(null); setResult(null); setReported(false);
-    if (!isValidPlate(plate)) return setError('Patente inválida');
-    setLoading(true);
+  const run = async (raw: string) => {
+    const p = normalizePlate(raw);
+    setError(null); setRes(null); setReported(false); setObs('');
+    if (!isValidPlate(p)) return setError('Patente inválida');
+    setPlate(p); setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('check_plate', { p_plate: normalizePlate(plate) });
+      const { data, error } = await supabase.rpc('check_plate', { p_plate: p });
       if (error) throw error;
-      const row = Array.isArray(data) ? data[0] : data;
-      const res: Result = { plate: normalizePlate(plate), active: !!row?.active, box_code: row?.box_code ?? null, started_at: row?.started_at ?? null, auto_end_at: row?.auto_end_at ?? null };
-      setResult(res);
-      Haptics.notificationAsync(res.active ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
+      const row = first<PlateRes>(data);
+      if (!row) throw new Error('Sin respuesta');
+      setRes({ ...row, plate: p });
+      setBox(row.box_code ?? '');
+      setRecent((r) => [p, ...r.filter((x) => x !== p)].slice(0, 6));
+      Haptics.notificationAsync(row.active ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
     } catch (e: any) {
       setError(e?.message ?? 'No se pudo verificar');
     } finally {
@@ -43,110 +90,194 @@ export default function Inspector() {
     }
   };
 
-  const submitInfraction = () => {
+  const submit = () =>
     report.mutate(
-      { plate: result!.plate, boxCode: result!.box_code ?? undefined, observations: obs.trim() || undefined },
+      { plate: res!.plate, boxCode: box.trim() || undefined, observations: obs.trim() || undefined },
       {
-        onSuccess: () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); setReported(true); },
+        onSuccess: () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); setReported(true); },
         onError: (e) => Alert.alert('No se pudo registrar', e.message),
       }
     );
+
+  const canFine = !!res && !res.active && !reported && res.recent_infractions === 0;
+
+  return (
+    <View style={s.body}>
+      <Txt style={s.help}>Ingresá una patente para ver si tiene estacionamiento vigente.</Txt>
+      <TextInput
+        value={plate}
+        onChangeText={(v) => { setPlate(normalizePlate(v)); setRes(null); setReported(false); setError(null); }}
+        onSubmitEditing={() => run(plate)}
+        autoCapitalize="characters" autoCorrect={false} placeholder="AB123CD" placeholderTextColor={colors.concreteDark}
+        style={s.plateInput} returnKeyType="search" accessibilityLabel="Patente"
+      />
+      <Button label="Verificar" icon="search" onPress={() => run(plate)} loading={loading} disabled={!plate} />
+      {recent.length > 0 && (
+        <View style={s.chips}>
+          {recent.map((r) => (
+            <Pressable key={r} onPress={() => run(r)} style={s.chip}><Txt weight="bold" style={s.chipText}>{r}</Txt></Pressable>
+          ))}
+        </View>
+      )}
+      {error ? <Txt style={s.error}>{error}</Txt> : null}
+
+      {res && (
+        <View style={[s.result, res.active ? s.ok : s.no]}>
+          <Ionicons name={res.active ? 'checkmark-circle' : 'alert-circle'} size={52} color={res.active ? colors.success : colors.danger} />
+          <Txt weight="black" style={[s.resultTitle, { color: res.active ? colors.success : colors.danger }]}>{res.active ? 'ESTÁ PAGANDO' : 'NO ESTÁ PAGANDO'}</Txt>
+          <PlateBadge plate={res.plate} />
+          {res.active ? (
+            <Txt style={s.resultMeta}>Box {res.box_code} · desde {res.started_at ? formatTime(res.started_at) : '—'}{res.auto_end_at ? ` · corta ${formatTime(res.auto_end_at)}` : ''}</Txt>
+          ) : res.last_ended_at ? (
+            <Txt style={s.resultMeta}>Su estacionamiento {END_LABEL[res.last_end_reason ?? ''] ?? 'finalizó'} hace {ago(res.last_ended_at)} min. Evaluá antes de multar.</Txt>
+          ) : null}
+        </View>
+      )}
+
+      {res && !res.active && res.recent_infractions > 0 && !reported && (
+        <View style={s.warn}>
+          <Ionicons name="alert-circle-outline" size={22} color={colors.danger} />
+          <Txt weight="semibold" style={{ color: colors.text, flex: 1 }}>
+            Ya tiene {res.recent_infractions} infracción{res.recent_infractions === 1 ? '' : 'es'} en las últimas 24 h{res.last_infraction_at ? ` (última hace ${ago(res.last_infraction_at)} min)` : ''}. Se bloquea cargar otra durante 60 min.
+          </Txt>
+        </View>
+      )}
+
+      {canFine && (
+        <Card style={{ marginTop: space.md }}>
+          <Txt weight="bold" style={s.formTitle}>Registrar infracción</Txt>
+          <TextInput value={box} onChangeText={(v) => setBox(v.replace(/\D/g, '').slice(0, 4))} placeholder="Box (opcional)" placeholderTextColor={colors.muted} style={s.boxInput} keyboardType="number-pad" accessibilityLabel="Box" />
+          <TextInput value={obs} onChangeText={setObs} placeholder="Observaciones (opcional): lugar, detalle del vehículo…" placeholderTextColor={colors.muted} style={s.obs} multiline maxLength={500} accessibilityLabel="Observaciones" />
+          <Button label="Registrar auto sin pago" variant="danger" icon="document-text-outline" onPress={submit} loading={report.isPending} />
+        </Card>
+      )}
+
+      {reported && (
+        <View style={s.done}>
+          <Ionicons name="checkmark-done-circle" size={24} color={colors.success} />
+          <Txt weight="semibold" style={{ color: colors.success, flex: 1 }}>Infracción registrada. Si te equivocaste, anulala en “Mis infracciones” dentro de 15 minutos.</Txt>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function BoxCheck({ onPlate }: { onPlate: () => void }) {
+  const [box, setBox] = useState('');
+  const [res, setRes] = useState<BoxRes | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setError(null); setRes(null); setLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('check_box', { p_box: box });
+      if (error) throw error;
+      setRes(first<BoxRes>(data) ?? null);
+    } catch (e: any) {
+      setError(e?.message ?? 'No se pudo consultar');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <Screen>
-      <View style={s.topBar}>
-        <View>
-          <Txt weight="extrabold" style={s.topTitle}>Verificación</Txt>
-          {profile.data?.full_name ? <Txt style={s.topSub}>{profile.data.full_name}</Txt> : null}
+    <View style={s.body}>
+      <Txt style={s.help}>Ingresá el número de box para ver qué patente lo ocupa.</Txt>
+      <TextInput value={box} onChangeText={(v) => { setBox(v.replace(/\D/g, '').slice(0, 4)); setRes(null); }} onSubmitEditing={run} placeholder="0001" placeholderTextColor={colors.concreteDark} style={s.plateInput} keyboardType="number-pad" maxLength={4} accessibilityLabel="Número de box" />
+      <Button label="Consultar box" icon="search" onPress={run} loading={loading} disabled={!box} />
+      {error ? <Txt style={s.error}>{error}</Txt> : null}
+      {res && !res.exists_box && <View style={[s.result, s.no]}><Ionicons name="help-circle" size={44} color={colors.danger} /><Txt weight="black" style={[s.resultTitle, { color: colors.danger }]}>EL BOX NO EXISTE</Txt></View>}
+      {res && res.exists_box && !res.occupied && <View style={[s.result, s.no]}><Ionicons name="remove-circle" size={44} color={colors.muted} /><Txt weight="black" style={[s.resultTitle, { color: colors.text }]}>BOX {res.box_code} LIBRE</Txt><Txt style={s.resultMeta}>Nadie está pagando este box{res.zone ? ` · ${res.zone}` : ''}.</Txt></View>}
+      {res && res.occupied && res.plate && (
+        <View style={[s.result, s.ok]}>
+          <Ionicons name="checkmark-circle" size={44} color={colors.success} />
+          <Txt weight="black" style={[s.resultTitle, { color: colors.success }]}>BOX {res.box_code} OCUPADO</Txt>
+          <PlateBadge plate={res.plate} />
+          <Txt style={s.resultMeta}>Desde {res.started_at ? formatTime(res.started_at) : '—'}{res.auto_end_at ? ` · corta ${formatTime(res.auto_end_at)}` : ''}</Txt>
+          <Txt style={[s.resultMeta, { textDecorationLine: 'underline' }]} onPress={onPlate}>Verificar otras patentes</Txt>
         </View>
-        <Pressable
-          onPress={() => Alert.alert('Cerrar sesión', '¿Salir?', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Salir', style: 'destructive', onPress: signOut }])}
-          hitSlop={10}
-          style={s.logout}
-          accessibilityLabel="Cerrar sesión"
-        >
-          <Ionicons name="log-out-outline" size={22} color={colors.danger} />
-        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const STATUS: Record<MyInfraction['status'], { label: string; bg: string }> = {
+  pendiente: { label: 'PENDIENTE', bg: '#B45309' },
+  enviada: { label: 'ENVIADA', bg: colors.success },
+  anulada: { label: 'ANULADA', bg: colors.muted },
+};
+
+function Mine({ list, loading, error }: { list?: MyInfraction[]; loading: boolean; error: string | null }) {
+  const cancel = useCancelInfraction();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  if (loading) return <Txt style={s.help}>Cargando…</Txt>;
+  if (error) return <Txt style={s.error}>No pudimos cargar tus infracciones. {error}</Txt>;
+  const counts = { pendiente: 0, enviada: 0, anulada: 0 };
+  (list ?? []).forEach((i) => { counts[i.status]++; });
+  const canCancel = (i: MyInfraction) => i.status === 'pendiente' && now - new Date(i.created_at).getTime() < 15 * 60000;
+  const askCancel = (i: MyInfraction) =>
+    Alert.alert('Anular infracción', `¿Anular la infracción de ${i.plate}?`, [
+      { text: 'No', style: 'cancel' },
+      { text: 'Anular', style: 'destructive', onPress: () => cancel.mutate(i.id, { onError: (e) => Alert.alert('No se pudo anular', e.message) }) },
+    ]);
+
+  return (
+    <View style={s.body}>
+      <View style={s.stats}>
+        {(['pendiente', 'enviada', 'anulada'] as const).map((k) => (
+          <Card key={k} style={s.stat}><Txt weight="black" style={s.statNum}>{counts[k]}</Txt><Txt style={s.statLabel}>{k === 'pendiente' ? 'Pendientes' : k === 'enviada' ? 'Enviadas' : 'Anuladas'}</Txt></Card>
+        ))}
       </View>
-      <View style={s.body}>
-        <Txt style={s.help}>Ingresá una patente para verificar si tiene estacionamiento vigente.</Txt>
-        <TextInput
-          value={plate}
-          onChangeText={(v) => { setPlate(normalizePlate(v)); reset(); }}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          placeholder="AB123CD"
-          placeholderTextColor={colors.concreteDark}
-          style={s.plateInput}
-          maxLength={7}
-        />
-        <Button label="Verificar" icon="search" onPress={check} loading={loading} disabled={!plate} />
-
-        {error ? <Txt style={s.error}>{error}</Txt> : null}
-
-        {result && (
-          <View style={[s.result, result.active ? s.ok : s.no]}>
-            <Ionicons name={result.active ? 'checkmark-circle' : 'alert-circle'} size={52} color={result.active ? colors.success : colors.danger} />
-            <Txt weight="black" style={[s.resultTitle, { color: result.active ? colors.success : colors.danger }]}>
-              {result.active ? 'ESTÁ PAGANDO' : 'NO ESTÁ PAGANDO'}
-            </Txt>
-            <Txt weight="bold" style={s.resultPlate}>{result.plate}</Txt>
-            {result.active && (
-              <Txt style={s.resultMeta}>
-                Box {result.box_code} · desde {result.started_at ? formatTime(result.started_at) : '—'}
-                {result.auto_end_at ? ` · corta ${formatTime(result.auto_end_at)}` : ''}
-              </Txt>
-            )}
+      {(list ?? []).length === 0 && <Txt style={s.help}>Todavía no registraste infracciones.</Txt>}
+      {(list ?? []).map((i) => (
+        <Card key={i.id} style={{ gap: 6, marginBottom: space.sm }}>
+          <View style={s.rowBetween}>
+            <PlateBadge plate={i.plate} small />
+            <View style={[s.badge, { backgroundColor: STATUS[i.status].bg }]}><Txt weight="bold" style={s.badgeText}>{STATUS[i.status].label}</Txt></View>
           </View>
-        )}
-
-        {/* Registrar infracción cuando no paga */}
-        {result && !result.active && !reported && (
-          <View style={s.form}>
-            <Txt weight="bold" style={s.formTitle}>Registrar infracción</Txt>
-            <TextInput
-              value={obs}
-              onChangeText={setObs}
-              placeholder="Observaciones (opcional): lugar, detalle del vehículo…"
-              placeholderTextColor={colors.muted}
-              style={s.obs}
-              multiline
-            />
-            <Button label="Registrar auto sin pago" variant="danger" icon="document-text-outline" onPress={submitInfraction} loading={report.isPending} />
-          </View>
-        )}
-
-        {reported && (
-          <View style={s.done}>
-            <Ionicons name="checkmark-done-circle" size={24} color={colors.success} />
-            <Txt weight="semibold" style={{ color: colors.success, flex: 1 }}>
-              Infracción registrada. Queda en el panel para enviar a los guardas municipales.
-            </Txt>
-          </View>
-        )}
-      </View>
-    </Screen>
+          <Txt style={s.resultMeta}>{formatDateTime(i.created_at)}{i.box_code ? ` · box ${i.box_code}` : ''}</Txt>
+          {i.observations ? <Txt style={{ color: colors.text }}>{i.observations}</Txt> : null}
+          {canCancel(i) && <Button label="Anular (error mío)" variant="outline" icon="close-circle-outline" onPress={() => askCancel(i)} loading={cancel.isPending && cancel.variables === i.id} />}
+        </Card>
+      ))}
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingVertical: space.sm },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: space.sm },
   topTitle: { fontSize: 22, color: colors.text },
   topSub: { fontSize: 13, color: colors.muted },
-  logout: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center' },
-  body: { padding: space.md },
+  logout: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.dangerSoft },
+  logoutText: { color: colors.danger, fontSize: 14 },
+  tabs: { flexDirection: 'row', gap: 8, marginBottom: space.sm },
+  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 6, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  tabOn: { backgroundColor: colors.primary },
+  tabText: { fontSize: 13, color: colors.text },
+  body: { paddingTop: space.sm },
   help: { color: colors.muted, marginBottom: space.lg, fontSize: 15 },
   plateInput: { fontFamily: font.extrabold, fontSize: 32, letterSpacing: 6, textAlign: 'center', borderWidth: 2, borderColor: colors.text, borderRadius: radius.md, paddingVertical: 16, color: colors.text, backgroundColor: colors.white, marginBottom: space.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: space.md },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  chipText: { fontSize: 13, letterSpacing: 1, color: colors.text },
   error: { color: colors.danger, textAlign: 'center', marginTop: space.md },
-  result: { alignItems: 'center', borderRadius: radius.xl, padding: space.xl, marginTop: space.lg, borderWidth: 2 },
+  result: { alignItems: 'center', borderRadius: radius.xl, padding: space.xl, marginTop: space.lg, borderWidth: 2, gap: 6 },
   ok: { backgroundColor: colors.successSoft, borderColor: colors.success },
   no: { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
   resultTitle: { fontSize: 22, marginTop: space.sm, letterSpacing: 1 },
-  resultPlate: { fontSize: 20, marginTop: space.sm, letterSpacing: 2 },
-  resultMeta: { color: colors.muted, marginTop: space.sm, textAlign: 'center' },
-  form: { marginTop: space.md, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.md },
+  resultMeta: { color: colors.muted, textAlign: 'center', fontSize: 14 },
+  warn: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: space.md, marginTop: space.md },
   formTitle: { fontSize: 16, marginBottom: space.sm },
-  obs: { minHeight: 80, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: 12, fontSize: 15, fontFamily: font.regular, color: colors.text, textAlignVertical: 'top', marginBottom: space.md },
+  boxInput: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: 12, fontSize: 16, fontFamily: font.regular, color: colors.text, backgroundColor: colors.white, marginBottom: space.sm },
+  obs: { minHeight: 80, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: 12, fontSize: 15, fontFamily: font.regular, color: colors.text, backgroundColor: colors.white, textAlignVertical: 'top', marginBottom: space.md },
   done: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.successSoft, borderRadius: radius.md, padding: space.md, marginTop: space.md },
+  stats: { flexDirection: 'row', gap: 8, marginBottom: space.md },
+  stat: { flex: 1, alignItems: 'center', paddingVertical: space.sm },
+  statNum: { fontSize: 24, color: colors.text },
+  statLabel: { fontSize: 12, color: colors.muted },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  badgeText: { color: colors.white, fontSize: 11 },
 });

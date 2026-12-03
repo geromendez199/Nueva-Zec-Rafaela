@@ -221,6 +221,7 @@ export function useSetAutoEnd() {
 // ───────────── Inspector / Admin ─────────────
 
 export function useReportInfraction() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (args: { plate: string; boxCode?: string; observations?: string }) => {
       const { error } = await supabase.rpc('report_infraction', {
@@ -230,6 +231,38 @@ export function useReportInfraction() {
       });
       if (error) throw new Error(error.message);
     },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['my-infractions'] }),
+  });
+}
+
+export type MyInfraction = { id: string; plate: string; box_code: string | null; observations: string | null; status: 'pendiente' | 'enviada' | 'anulada'; created_at: string };
+
+export function useMyInfractions() {
+  const uid = useUid();
+  return useQuery({
+    queryKey: ['my-infractions', uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('infractions')
+        .select('id,plate,box_code,observations,status,created_at')
+        .eq('inspector_id', uid!)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw new Error(error.message);
+      return data as MyInfraction[];
+    },
+  });
+}
+
+export function useCancelInfraction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc('inspector_cancel_infraction', { p_id: id });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['my-infractions'] }),
   });
 }
 
