@@ -92,7 +92,7 @@ export function Header({ title, onClose, closeIcon = 'chevron-back' }: { title: 
         <Ionicons name={closeIcon} size={24} color={colors.text} />
       </Pressable>
       <Txt weight="bold" style={s.headerTitle}>{title}</Txt>
-      <View style={s.headerBtn} />
+      <View style={s.headerSpacer} />
     </View>
   );
 }
@@ -196,6 +196,7 @@ const s = StyleSheet.create({
   scrollContent: { padding: space.md, paddingBottom: space.xl * 2, width: '100%', maxWidth: 680, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingVertical: space.sm },
   headerBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: glass.fill, borderWidth: 1, borderColor: glass.border },
+  headerSpacer: { width: 40, height: 40 },
   headerTitle: { fontSize: 18 },
   glassShadow: { shadowColor: glass.shadow, shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 10 } },
   glassClip: { overflow: 'hidden', borderWidth: 1, borderColor: glass.border },

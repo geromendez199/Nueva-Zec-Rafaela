@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useAuth } from '@/lib/auth';
 import { Glass, Txt, SafeScreen } from '@/components/ui';
 import { Logo } from '@/components/Logo';

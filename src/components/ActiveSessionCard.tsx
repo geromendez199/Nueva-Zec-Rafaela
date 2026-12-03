@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Switch, View, StyleSheet } from 'react-native';
+import { Switch, View, StyleSheet } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { Button, Txt, PlateBadge } from '@/components/ui';
