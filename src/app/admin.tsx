@@ -85,6 +85,7 @@ function Infracciones() {
   const infractions = useAdminInfractions();
   const update = useUpdateInfractionStatus();
   if (infractions.isLoading) return <Loader />;
+  if (infractions.isError) return <Empty icon="alert-circle-outline" text={`No pudimos cargar las infracciones. ${infractions.error.message}`} />;
 
   return (
     <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
@@ -190,6 +191,7 @@ function Verificadoras() {
   };
 
   if (list.isLoading) return <Loader />;
+  if (list.isError) return <Empty icon="alert-circle-outline" text={`No pudimos cargar las verificadoras. ${list.error.message}`} />;
 
   return (
     <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
@@ -300,5 +302,5 @@ const s = StyleSheet.create({
   vItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   code: { fontSize: 16, color: colors.accent, letterSpacing: 1, fontFamily: font.bold, marginTop: 2 },
   regen: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  center: { flex: 1, padding: space.xl, alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, minHeight: 240, padding: space.xl, alignItems: 'center', justifyContent: 'center' },
 });
