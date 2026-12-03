@@ -162,5 +162,69 @@ select pg_temp.check('purga conserva los recientes y borra los viejos',
   not exists (select 1 from public.signup_attempts where ip_hash = repeat('a', 64))
   and exists (select 1 from public.signup_attempts where ip_hash = repeat('b', 64)));
 
+-- 11. Gestión de verificadoras: renombrar, deshabilitar/habilitar, eliminar
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+select public.admin_create_verifier('Verificadora Gestion');
+reset role;
+-- El id se resuelve como superusuario: con rol authenticated el SELECT a profiles pasa por RLS.
+select set_config('t.vid', (select id::text from public.profiles where full_name = 'Verificadora Gestion'), true);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', true);
+select pg_temp.expect_error('ciudadano no puede renombrar verificadora',
+  $$select public.admin_update_verifier(current_setting('t.vid')::uuid, 'Hackeada')$$, '%Solo un administrador%');
+select pg_temp.expect_error('ciudadano no puede deshabilitar verificadora',
+  $$select public.admin_set_verifier_active(current_setting('t.vid')::uuid, false)$$, '%Solo un administrador%');
+select pg_temp.expect_error('ciudadano no puede eliminar verificadora',
+  $$select public.admin_delete_verifier(current_setting('t.vid')::uuid)$$, '%Solo un administrador%');
+reset role;
+set local role anon;
+select pg_temp.expect_error('anon no puede eliminar verificadora',
+  $$select public.admin_delete_verifier('aaaaaaaa-0000-0000-0000-000000000003')$$, '%permission denied%');
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+select public.admin_update_verifier(current_setting('t.vid')::uuid, '  Verificadora Renombrada ');
+select pg_temp.expect_error('renombrar con nombre muy corto',
+  $$select public.admin_update_verifier(current_setting('t.vid')::uuid, 'ab')$$, '%nombre%');
+select pg_temp.expect_error('no se puede gestionar a un ciudadano como verificadora',
+  $$select public.admin_set_verifier_active('aaaaaaaa-0000-0000-0000-000000000002', false)$$, '%no encontrada%');
+select pg_temp.expect_error('no se puede eliminar a un admin como verificadora',
+  $$select public.admin_delete_verifier('aaaaaaaa-0000-0000-0000-000000000001')$$, '%no encontrada%');
+select public.admin_set_verifier_active(current_setting('t.vid')::uuid, false);
+reset role;
+select pg_temp.check('renombrar recorta y guarda el nombre', exists (select 1 from public.profiles where full_name = 'Verificadora Renombrada'));
+select pg_temp.check('deshabilitar marca el perfil y bloquea el login',
+  (select p.disabled_at is not null and u.banned_until is not null
+     from public.profiles p join auth.users u on u.id = p.id where p.full_name = 'Verificadora Renombrada'));
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+select pg_temp.check('el listado muestra el estado deshabilitada',
+  (select disabled_at is not null from public.admin_list_verifiers() where full_name = 'Verificadora Renombrada'));
+select public.admin_set_verifier_active(current_setting('t.vid')::uuid, true);
+reset role;
+select pg_temp.check('habilitar levanta el bloqueo y conserva el código',
+  (select p.disabled_at is null and u.banned_until is null and p.access_code is not null
+     from public.profiles p join auth.users u on u.id = p.id where p.full_name = 'Verificadora Renombrada'));
+
+-- Una infracción registrada por la verificadora debe sobrevivir a su baja.
+insert into public.infractions (plate, box_code, inspector_id, observations, had_active_session)
+values ('ZZ999ZZ', '0001', current_setting('t.vid')::uuid, 'prueba', false);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', true);
+select public.admin_delete_verifier(current_setting('t.vid')::uuid);
+reset role;
+select pg_temp.check('eliminar borra perfil y usuario de acceso',
+  not exists (select 1 from public.profiles where full_name = 'Verificadora Renombrada')
+  and not exists (select 1 from auth.users where id = current_setting('t.vid')::uuid));
+select pg_temp.check('eliminar conserva la infracción sin verificadora asignada',
+  exists (select 1 from public.infractions where plate = 'ZZ999ZZ' and inspector_id is null));
+select pg_temp.check('la gestión de verificadoras queda auditada',
+  (select count(*) from public.audit_log where action in ('verifier.updated','verifier.disabled','verifier.enabled','verifier.deleted')) = 4);
+
 rollback;
 \echo 'SUITE 001: fin (rollback aplicado)'

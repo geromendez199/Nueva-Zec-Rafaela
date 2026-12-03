@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ActiveSessionCard } from '@/components/ActiveSessionCard';
-import { Card, Txt, PlateBadge } from '@/components/ui';
+import { Card, Txt, PlateBadge, SafeScreen } from '@/components/ui';
 import { splitMoney, formatMoney } from '@/lib/format';
 import { useActiveSession, useConfig, useProfile, useRefreshAll, useVehicles, useWallet } from '@/lib/queries';
 import { colors, gradients, radius, space } from '@/lib/theme';
@@ -30,7 +29,7 @@ export default function Home() {
   };
 
   return (
-    <SafeAreaView style={s.root} edges={['top']}>
+    <SafeScreen style={s.root} edges={['top']}>
       <ScrollView
         contentContainerStyle={s.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
@@ -110,12 +109,12 @@ export default function Home() {
           {vehicles.data?.map((v) => <PlateBadge key={v.id} plate={v.plate} />)}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </SafeScreen>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1 },
   content: { padding: space.md, paddingBottom: 120, width: '100%', maxWidth: 680, alignSelf: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.lg },
   hello: { color: colors.muted, fontSize: 14 },

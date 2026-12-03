@@ -279,8 +279,44 @@ export function useAdminVerifiers() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_list_verifiers');
       if (error) throw new Error(error.message);
-      return (data ?? []) as { id: string; full_name: string | null; access_code: string | null; created_at: string }[];
+      return (data ?? []) as { id: string; full_name: string | null; access_code: string | null; created_at: string; disabled_at: string | null }[];
     },
+  });
+}
+
+export function useUpdateVerifier() {
+  const qc = useQueryClient();
+  const uid = useUid();
+  return useMutation({
+    mutationFn: async ({ userId, fullName }: { userId: string; fullName: string }) => {
+      const { error } = await supabase.rpc('admin_update_verifier', { p_user_id: userId, p_full_name: fullName });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-verifiers', uid] }),
+  });
+}
+
+export function useSetVerifierActive() {
+  const qc = useQueryClient();
+  const uid = useUid();
+  return useMutation({
+    mutationFn: async ({ userId, active }: { userId: string; active: boolean }) => {
+      const { error } = await supabase.rpc('admin_set_verifier_active', { p_user_id: userId, p_active: active });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-verifiers', uid] }),
+  });
+}
+
+export function useDeleteVerifier() {
+  const qc = useQueryClient();
+  const uid = useUid();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const { error } = await supabase.rpc('admin_delete_verifier', { p_user_id: userId });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-verifiers', uid] }),
   });
 }
 

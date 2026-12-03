@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
-import { Button, Txt, Field } from '@/components/ui';
+import { Button, Txt, Field, SafeScreen } from '@/components/ui';
 import { createTopup, useConfig } from '@/lib/queries';
 import { formatMoney } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
@@ -40,7 +39,7 @@ export default function Topup() {
   };
 
   return (
-    <SafeAreaView style={s.root} edges={['top', 'bottom']}>
+    <SafeScreen style={s.root} edges={['top', 'bottom']}>
       <View style={s.topBar}>
         <View style={{ width: 40 }} />
         <Txt weight="bold" style={s.title}>Cargar saldo</Txt>
@@ -90,12 +89,12 @@ export default function Topup() {
           disabled={!valid}
         />
       </View>
-    </SafeAreaView>
+    </SafeScreen>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingVertical: space.sm },
   title: { fontSize: 20 },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },

@@ -13,10 +13,10 @@ export const colors = {
   concrete: '#E8E3DE',
   concreteDark: '#CFC8C1',
   bg: '#F8F6F2', // blanco cálido
-  card: '#FFFFFF',
+  card: 'rgba(255,255,255,0.62)', // vidrio esmerilado: se ve el fondo a través
   text: '#2E2B2E',
   muted: '#6E6A66',
-  border: '#EAE5DF',
+  border: 'rgba(60,48,36,0.10)',
   success: '#2E9E4B', // verde del isotipo
   successSoft: '#E6F5E9',
   danger: '#EF5342', // rojo del isotipo
@@ -34,6 +34,25 @@ export const gradients = {
   pass: ['#3A3540', '#2A2530', '#1A181A'] as const, // credencial carbón
   asphalt: ['#35303C', '#2A2530'] as const,
   amber: ['#FFC62E', '#FBB600'] as const,
+};
+
+// Liquid Glass: paneles translúcidos con blur, borde luminoso y brillo especular sobre un fondo vivo.
+export const glass = {
+  fill: 'rgba(255,255,255,0.50)',
+  fillStrong: 'rgba(255,255,255,0.72)',
+  border: 'rgba(255,255,255,0.85)',
+  shadow: '#2A2038',
+  intensity: 55,
+};
+
+// Fondo a pantalla completa (sin huecos en blanco): degradado cálido + manchas del isotipo.
+export const backdrop = {
+  base: ['#FFF3D1', '#F1F5F4', '#DCE9F7'] as const,
+  blobs: [
+    { color: '#FBB600', size: 360, top: -120, left: -110, opacity: 0.6 },
+    { color: '#0E6E7E', size: 320, top: 260, right: -140, opacity: 0.34 },
+    { color: '#EF5342', size: 280, bottom: -90, left: -60, opacity: 0.3 },
+  ],
 };
 
 export const radius = { sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };

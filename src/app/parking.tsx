@@ -1,12 +1,11 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { CurbPaint } from '@/components/CurbPaint';
-import { Button, Txt, PlateBadge } from '@/components/ui';
+import { Button, Txt, PlateBadge, SafeScreen } from '@/components/ui';
 import { useActiveSession, useConfig, useStartParking, useVehicles, useWallet } from '@/lib/queries';
 import { formatMoney } from '@/lib/format';
 import { colors, radius, space } from '@/lib/theme';
@@ -57,7 +56,7 @@ export default function Parking() {
   };
 
   return (
-    <SafeAreaView style={s.root} edges={['top', 'bottom']}>
+    <SafeScreen style={s.root} edges={['top', 'bottom']}>
       <View style={s.topBar}>
         <View style={{ width: 40 }} />
         <Txt weight="bold" style={s.title}>Estacionar</Txt>
@@ -145,12 +144,12 @@ export default function Parking() {
           <Button label={box ? `Estacionar en box ${box}` : 'Ingresá el número de box'} onPress={confirm} loading={start.isPending} disabled={!canStart} />
         )}
       </View>
-    </SafeAreaView>
+    </SafeScreen>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingVertical: space.sm },
   title: { fontSize: 20 },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import { useAuth } from '@/lib/auth';
-import { Txt } from '@/components/ui';
+import { Glass, Txt, SafeScreen } from '@/components/ui';
 import { colors, font, radius, space } from '@/lib/theme';
 
 type Mode = 'login' | 'register' | 'code';
@@ -12,8 +11,7 @@ function Brand({ small }: { small?: boolean }) {
   const w = small ? 108 : 150;
   return (
     <View style={{ alignItems: 'center', gap: small ? 8 : 14 }}>
-      <Svg width={w} height={w * 0.69} viewBox="0 0 150 104">
-        <Rect x="4" y="64" width="142" height="36" rx="7" fill="rgba(0,0,0,0.08)" />
+      <Svg width={w} height={w * 0.5} viewBox="0 18 150 56">
         <Path d="M22 46 C20 37 29 34 38 35 L116 34 C125 33 131 40 129 49 L130 54 C131 63 122 67 113 66 L37 67 C28 68 22 61 23 52 Z" fill="none" stroke={colors.primary} strokeWidth={6} strokeLinecap="round" />
         <SvgText x="75" y="59" fontSize="32" fontFamily={font.black} fill={colors.primary} textAnchor="middle" letterSpacing="3">ZEC</SvgText>
       </Svg>
@@ -66,7 +64,7 @@ export default function Login() {
   };
 
   return (
-    <SafeAreaView style={s.root}>
+    <SafeScreen style={s.root}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={s.header}>
@@ -75,17 +73,17 @@ export default function Login() {
           </View>
 
           {mode === 'login' && (
-            <View style={s.form}>
+            <View style={s.form}><Glass strong style={{ gap: space.md, padding: space.lg }}>
               <Input label="DNI" value={dni} onChangeText={(v) => setDni(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} placeholder="Sin puntos" />
               <Input label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry placeholder="Tu contraseña" />
               <Primary label="Ingresar" onPress={doLogin} busy={busy} />
               <Link onPress={() => setMode('register')}>¿No tenés cuenta? Crear una</Link>
               <Link onPress={() => { setMode('code'); }} muted>Soy personal · ingresar con código</Link>
-            </View>
+            </Glass></View>
           )}
 
           {mode === 'register' && (
-            <View style={s.form}>
+            <View style={s.form}><Glass strong style={{ gap: space.md, padding: space.lg }}>
               <Input label="DNI" value={dni} onChangeText={(v) => setDni(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} />
               <Input label="Nombre y apellido" value={fullName} onChangeText={setFullName} autoCapitalize="words" />
               <Input label="Teléfono" value={phone} onChangeText={(v) => setPhone(v.replace(/\D/g, ''))} keyboardType="phone-pad" maxLength={13} placeholder="3492xxxxxx" />
@@ -93,20 +91,20 @@ export default function Login() {
               <Input label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry placeholder="Mínimo 6 caracteres" />
               <Primary label="Crear cuenta" onPress={doRegister} busy={busy} />
               <Link onPress={() => setMode('login')}>Ya tengo cuenta</Link>
-            </View>
+            </Glass></View>
           )}
 
           {mode === 'code' && (
-            <View style={s.form}>
+            <View style={s.form}><Glass strong style={{ gap: space.md, padding: space.lg }}>
               <Txt style={s.codeHelp}>Ingresá el código que te entregó el administrador para verificar autos.</Txt>
               <Input label="Código de acceso" value={code} onChangeText={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, ''))} autoCapitalize="characters" placeholder="ZEC········" />
               <Primary label="Ingresar" onPress={doCode} busy={busy} />
               <Link onPress={() => setMode('login')}>Volver</Link>
-            </View>
+            </Glass></View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </SafeScreen>
   );
 }
 
@@ -134,14 +132,14 @@ function Link({ children, onPress, muted }: { children: string; onPress: () => v
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.accent },
+  root: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: space.lg },
   dot: { width: 11, height: 11, borderRadius: 6 },
   header: { alignItems: 'center', gap: space.sm, width: '100%', maxWidth: 440, alignSelf: 'center' },
   title: { color: colors.primary, fontSize: 26, textAlign: 'center' },
-  form: { gap: space.md, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  form: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   label: { color: colors.primary, fontSize: 13 },
-  input: { height: 54, borderRadius: radius.md, backgroundColor: colors.white, paddingHorizontal: 16, fontSize: 16, fontFamily: font.medium, color: colors.text },
+  input: { height: 54, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 16, fontSize: 16, fontFamily: font.medium, color: colors.text },
   primary: { height: 56, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   primaryText: { color: colors.white, fontSize: 17 },
   link: { color: colors.primary, fontSize: 14, textAlign: 'center' },

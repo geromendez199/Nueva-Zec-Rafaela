@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Txt, PlateBadge } from '@/components/ui';
+import { Card, Txt, PlateBadge, SafeScreen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
-  useAdminInfractions, useAdminVerifiers, useCreateVerifier, useProfile, useRegenCode, useUpdateInfractionStatus,
+  useAdminInfractions, useAdminVerifiers, useCreateVerifier, useDeleteVerifier, useProfile, useRegenCode,
+  useSetVerifierActive, useUpdateInfractionStatus, useUpdateVerifier,
 } from '@/lib/queries';
 import { formatDateTime } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
@@ -35,7 +35,7 @@ function AdminLogin({ signedButNotAdmin }: { signedButNotAdmin: boolean }) {
   };
 
   return (
-    <SafeAreaView style={s.loginRoot}>
+    <SafeScreen style={s.loginRoot}>
       <View style={s.loginBox}>
         <Ionicons name="shield-half-outline" size={44} color={colors.accent} />
         <Txt weight="black" style={s.loginTitle}>Panel administrador</Txt>
@@ -55,7 +55,7 @@ function AdminLogin({ signedButNotAdmin }: { signedButNotAdmin: boolean }) {
           </>
         )}
       </View>
-    </SafeAreaView>
+    </SafeScreen>
   );
 }
 
@@ -63,7 +63,7 @@ function AdminPanel() {
   const { signOut } = useAuth();
   const [tab, setTab] = useState<'infracciones' | 'verificadoras'>('infracciones');
   return (
-    <SafeAreaView style={s.root} edges={['top']}>
+    <SafeScreen style={s.root} edges={['top']}>
       <View style={s.head}>
         <Txt weight="extrabold" style={s.headTitle}>Panel administrador</Txt>
         <Pressable onPress={signOut} hitSlop={10} style={s.logout}><Ionicons name="log-out-outline" size={20} color={colors.danger} /></Pressable>
@@ -76,7 +76,7 @@ function AdminPanel() {
         ))}
       </View>
       {tab === 'infracciones' ? <Infracciones /> : <Verificadoras />}
-    </SafeAreaView>
+    </SafeScreen>
   );
 }
 
@@ -117,11 +117,60 @@ function Infracciones() {
   );
 }
 
+type Verifier = NonNullable<ReturnType<typeof useAdminVerifiers>['data']>[number];
+
 function Verificadoras() {
   const list = useAdminVerifiers();
   const create = useCreateVerifier();
   const regen = useRegenCode();
+  const update = useUpdateVerifier();
+  const setActive = useSetVerifierActive();
+  const del = useDeleteVerifier();
   const [name, setName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+
+  const saveName = (userId: string) => {
+    if (editName.trim().length < 3) return Alert.alert('Nombre', 'Ingresá el nombre de la persona.');
+    update.mutate({ userId, fullName: editName.trim() }, {
+      onSuccess: () => setEditingId(null),
+      onError: (e) => Alert.alert('Error', e.message),
+    });
+  };
+
+  const toggleActive = (v: Verifier) => {
+    const enable = !!v.disabled_at;
+    const who = v.full_name ?? 'esta persona';
+    Alert.alert(
+      enable ? 'Habilitar verificadora' : 'Deshabilitar verificadora',
+      enable ? `¿Volver a habilitar a ${who}? Podrá ingresar con su mismo código.` : `${who} no podrá ingresar hasta que la habilites de nuevo.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: enable ? 'Habilitar' : 'Deshabilitar',
+          onPress: () => setActive.mutate({ userId: v.id, active: enable }, { onError: (e) => Alert.alert('Error', e.message) }),
+        },
+      ]
+    );
+  };
+
+  const remove = (v: Verifier) => {
+    const who = v.full_name ?? 'esta persona';
+    Alert.alert(
+      'Eliminar verificadora',
+      `Se borra la cuenta de ${who} y su código. Las infracciones que registró se conservan sin verificadora asignada. No se puede deshacer.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Eliminar', style: 'destructive', onPress: () => del.mutate(v.id, { onError: (e) => Alert.alert('Error', e.message) }) },
+      ]
+    );
+  };
+
+  const regenerate = (v: Verifier) =>
+    Alert.alert('Regenerar código', 'El código anterior dejará de funcionar. ¿Continuar?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Regenerar', onPress: () => regen.mutate(v.id, { onSuccess: (c) => Alert.alert('Nuevo código', c), onError: (e) => Alert.alert('Error', e.message) }) },
+    ]);
 
   const copy = (code: string) => {
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -153,25 +202,57 @@ function Verificadoras() {
         </Pressable>
       </Card>
 
-      {list.data?.map((v) => (
-        <Card key={v.id} style={s.vItem}>
-          <View style={{ flex: 1 }}>
-            <Txt weight="semibold" style={{ fontSize: 15 }}>{v.full_name ?? 'Sin nombre'}</Txt>
-            <Pressable onPress={() => v.access_code && copy(v.access_code)}>
-              <Txt weight="bold" style={s.code}>{v.access_code ?? '—'}</Txt>
-            </Pressable>
-          </View>
-          <Pressable
-            style={s.regen}
-            onPress={() => Alert.alert('Regenerar código', 'El código anterior dejará de funcionar. ¿Continuar?', [
-              { text: 'Cancelar', style: 'cancel' },
-              { text: 'Regenerar', onPress: () => regen.mutate(v.id, { onSuccess: (c) => Alert.alert('Nuevo código', c) }) },
-            ])}
-          >
-            <Ionicons name="refresh" size={18} color={colors.primary} />
-          </Pressable>
-        </Card>
-      ))}
+      {list.data?.map((v) => {
+        const editing = editingId === v.id;
+        const active = !v.disabled_at;
+        return (
+          <Card key={v.id} style={{ gap: space.sm }}>
+            <View style={s.vItem}>
+              <View style={{ flex: 1 }}>
+                <View style={s.itemHead}>
+                  <Txt weight="semibold" style={{ fontSize: 15, flexShrink: 1 }}>{v.full_name ?? 'Sin nombre'}</Txt>
+                  <View style={[s.badge, active ? s.badgeSent : s.badgeVoid]}>
+                    <Txt weight="semibold" style={s.badgeText}>{active ? 'Activa' : 'Deshabilitada'}</Txt>
+                  </View>
+                </View>
+                <Pressable onPress={() => v.access_code && copy(v.access_code)}>
+                  <Txt weight="bold" style={s.code}>{v.access_code ?? '—'}</Txt>
+                </Pressable>
+              </View>
+              <Pressable style={s.regen} onPress={() => regenerate(v)} accessibilityLabel="Regenerar código">
+                <Ionicons name="refresh" size={18} color={colors.primary} />
+              </Pressable>
+            </View>
+
+            {editing ? (
+              <View style={{ gap: space.sm }}>
+                <TextInput value={editName} onChangeText={setEditName} placeholder="Nombre y apellido" placeholderTextColor={colors.muted} style={s.input} autoCapitalize="words" />
+                <View style={s.actions}>
+                  <Pressable style={[s.actSent, { opacity: update.isPending ? 0.5 : 1 }]} disabled={update.isPending} onPress={() => saveName(v.id)}>
+                    <Txt weight="bold" style={s.actSentText}>Guardar</Txt>
+                  </Pressable>
+                  <Pressable style={s.regen} onPress={() => setEditingId(null)} accessibilityLabel="Cancelar edición">
+                    <Ionicons name="close" size={18} color={colors.primary} />
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <View style={s.actions}>
+                <Pressable style={s.regen} onPress={() => { setEditingId(v.id); setEditName(v.full_name ?? ''); }} accessibilityLabel="Editar nombre">
+                  <Ionicons name="pencil-outline" size={18} color={colors.primary} />
+                </Pressable>
+                <Pressable style={s.regen} onPress={() => toggleActive(v)} accessibilityLabel={active ? 'Deshabilitar' : 'Habilitar'}>
+                  <Ionicons name={active ? 'ban-outline' : 'checkmark-circle-outline'} size={18} color={colors.primary} />
+                </Pressable>
+                <View style={{ flex: 1 }} />
+                <Pressable style={[s.regen, { backgroundColor: colors.dangerSoft }]} onPress={() => remove(v)} accessibilityLabel="Eliminar verificadora">
+                  <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                </Pressable>
+              </View>
+            )}
+          </Card>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -182,8 +263,8 @@ const Empty = ({ icon, text }: { icon: any; text: string }) => (
 );
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  loginRoot: { flex: 1, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', padding: space.lg },
+  root: { flex: 1 },
+  loginRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg },
   loginBox: { width: '100%', maxWidth: 380, backgroundColor: colors.card, borderRadius: radius.xl, padding: space.xl, alignItems: 'center', gap: space.sm },
   loginTitle: { fontSize: 22, color: colors.text, marginTop: space.sm },
   loginSub: { color: colors.muted, marginBottom: space.md },

@@ -1,7 +1,6 @@
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Txt } from '@/components/ui';
+import { Card, Txt, SafeScreen } from '@/components/ui';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { useRefreshAll, useTransactions } from '@/lib/queries';
 import { colors, space } from '@/lib/theme';
@@ -11,7 +10,7 @@ export default function Movimientos() {
   const refresh = useRefreshAll();
 
   return (
-    <SafeAreaView style={s.root} edges={['top']}>
+    <SafeScreen style={s.root} edges={['top']}>
       <Txt weight="extrabold" style={s.title}>Movimientos</Txt>
       <FlatList
         data={txs.data ?? []}
@@ -47,12 +46,12 @@ export default function Movimientos() {
           );
         }}
       />
-    </SafeAreaView>
+    </SafeScreen>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1 },
   title: { fontSize: 26, color: colors.text, paddingHorizontal: space.md, paddingTop: space.md },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: space.sm, padding: 14 },
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
