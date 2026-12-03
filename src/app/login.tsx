@@ -1,26 +1,17 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Svg, { Path, Text as SvgText } from 'react-native-svg';
+import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { Glass, Txt, SafeScreen } from '@/components/ui';
 import { colors, font, radius, space } from '@/lib/theme';
 
 type Mode = 'login' | 'register' | 'code';
 
+// Isotipo oficial de Rafaela (pétalos sobre amarillo), como ícono redondeado con sombra suave.
 function Brand({ small }: { small?: boolean }) {
-  const w = small ? 108 : 150;
+  const size = small ? 84 : 116;
   return (
-    <View style={{ alignItems: 'center', gap: small ? 8 : 14 }}>
-      <Svg width={w} height={w * 0.5} viewBox="0 18 150 56">
-        <Path d="M22 46 C20 37 29 34 38 35 L116 34 C125 33 131 40 129 49 L130 54 C131 63 122 67 113 66 L37 67 C28 68 22 61 23 52 Z" fill="none" stroke={colors.primary} strokeWidth={6} strokeLinecap="round" />
-        <SvgText x="75" y="59" fontSize="32" fontFamily={font.black} fill={colors.primary} textAnchor="middle" letterSpacing="3">ZEC</SvgText>
-      </Svg>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={[s.dot, { backgroundColor: colors.teal }]} />
-        <View style={[s.dot, { backgroundColor: colors.petalYellow }]} />
-        <View style={[s.dot, { backgroundColor: colors.petalGreen }]} />
-        <View style={[s.dot, { backgroundColor: colors.petalRed }]} />
-      </View>
+    <View style={[s.logoShadow, { width: size, height: size, borderRadius: size * 0.24 }]}>
+      <Image source={require('../../assets/logo.png')} style={{ width: size, height: size, borderRadius: size * 0.24 }} accessibilityLabel="Nueva ZEC Rafaela" />
     </View>
   );
 }
@@ -134,7 +125,7 @@ function Link({ children, onPress, muted }: { children: string; onPress: () => v
 const s = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: space.lg, gap: space.lg },
-  dot: { width: 11, height: 11, borderRadius: 6 },
+  logoShadow: { shadowColor: '#7A5A00', shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
   header: { alignItems: 'center', gap: space.sm, width: '100%', maxWidth: 440, alignSelf: 'center' },
   title: { color: colors.primary, fontSize: 26, textAlign: 'center' },
   form: { width: '100%', maxWidth: 440, alignSelf: 'center' },
