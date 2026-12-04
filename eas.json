@@ -10,7 +10,8 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://nopoouhqvmhyrcawyzvq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_2ZVoUMCiy5cAPbnwpJSTEQ_xqokE1fD"
-      }
+      },
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
@@ -20,14 +21,16 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://nopoouhqvmhyrcawyzvq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_2ZVoUMCiy5cAPbnwpJSTEQ_xqokE1fD"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://nopoouhqvmhyrcawyzvq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_2ZVoUMCiy5cAPbnwpJSTEQ_xqokE1fD"
-      }
+      },
+      "channel": "production"
     },
     "preview-simulator": {
       "extends": "preview",

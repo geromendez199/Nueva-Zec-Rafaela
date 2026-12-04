@@ -47,7 +47,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Permite sacar la foto de evidencia de una infracción."
+          "cameraPermission": "Permite sacar la foto de evidencia de una infracción.",
+          "microphonePermission": false
         }
       ],
       [
@@ -70,6 +71,12 @@
         "projectId": "306140bf-5573-4093-b3bf-8a07c6e4ee59"
       }
     },
-    "owner": "geromendez199"
+    "owner": "geromendez199",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/306140bf-5573-4093-b3bf-8a07c6e4ee59"
+    }
   }
 }
