@@ -28,6 +28,13 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://nopoouhqvmhyrcawyzvq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_2ZVoUMCiy5cAPbnwpJSTEQ_xqokE1fD"
       }
+    },
+    "preview-simulator": {
+      "extends": "preview",
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
