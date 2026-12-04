@@ -84,6 +84,7 @@ function Navigator() {
         <Stack.Screen name="topup" options={{ presentation: 'modal' }} />
         <Stack.Screen name="vehicles" />
         <Stack.Screen name="account" />
+        <Stack.Screen name="edit-profile" />
         <Stack.Screen name="inspector" />
       </Stack.Protected>
 

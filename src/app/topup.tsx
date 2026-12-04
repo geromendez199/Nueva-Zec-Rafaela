@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { closeScreen } from '@/lib/nav';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
 import { Button, Txt, Field, SafeScreen } from '@/components/ui';
@@ -30,7 +30,7 @@ export default function Topup() {
     try {
       const url = await createTopup(finalCents);
       await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
-      router.back(); // el saldo se acredita por webhook + realtime
+      closeScreen(); // el saldo se acredita por webhook + realtime
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert('No se pudo iniciar el pago', e?.message ?? 'Probá de nuevo.');
@@ -44,7 +44,7 @@ export default function Topup() {
       <View style={s.topBar}>
         <View style={{ width: 40 }} />
         <Txt weight="bold" style={s.title}>Cargar saldo</Txt>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={s.close} accessibilityLabel="Cerrar">
+        <Pressable onPress={() => closeScreen()} hitSlop={20} style={s.close} accessibilityRole="button" accessibilityLabel="Cerrar">
           <Ionicons name="close" size={22} color={colors.text} />
         </Pressable>
       </View>

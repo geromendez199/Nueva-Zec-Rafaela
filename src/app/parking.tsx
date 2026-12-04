@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { CurbPaint } from '@/components/CurbPaint';
+import { closeScreen } from '@/lib/nav';
 import { Button, Txt, PlateBadge, SafeScreen } from '@/components/ui';
 import { useActiveSession, useConfig, useStartParking, useVehicles, useWallet } from '@/lib/queries';
 import { formatMoney } from '@/lib/format';
@@ -46,7 +47,7 @@ export default function Parking() {
       {
         onSuccess: () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          router.back();
+          closeScreen();
         },
         onError: (e) => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -59,9 +60,9 @@ export default function Parking() {
   return (
     <SafeScreen style={s.root} edges={['top', 'bottom']}>
       <View style={s.topBar}>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
         <Txt weight="bold" style={s.title}>Estacionar</Txt>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={s.close} accessibilityLabel="Cerrar">
+        <Pressable onPress={() => closeScreen()} hitSlop={20} style={s.close} accessibilityRole="button" accessibilityLabel="Cerrar">
           <Ionicons name="close" size={22} color={colors.text} />
         </Pressable>
       </View>
@@ -144,6 +145,9 @@ export default function Parking() {
         ) : (
           <Button label={box ? `Estacionar en box ${box}` : 'Ingresá el número de box'} onPress={confirm} loading={start.isPending} disabled={!canStart} />
         )}
+        <Pressable onPress={() => closeScreen()} style={s.cancel} accessibilityRole="button" accessibilityLabel="Cancelar">
+          <Txt weight="semibold" style={s.cancelText}>Cancelar</Txt>
+        </Pressable>
       </View>
     </SafeScreen>
   );
@@ -153,7 +157,7 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingVertical: space.sm },
   title: { fontSize: 20 },
-  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   content: { padding: space.md, paddingBottom: space.lg },
   hint: { textAlign: 'center', color: colors.muted, fontSize: 14, marginTop: space.sm, marginBottom: space.lg },
   cells: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
@@ -174,5 +178,7 @@ const s = StyleSheet.create({
   autoSub: { fontSize: 13, color: colors.muted, marginTop: 2 },
   warn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.dangerSoft, padding: space.md, borderRadius: radius.md, marginTop: space.md },
   warnText: { flex: 1, color: colors.danger, fontSize: 13 },
+  cancel: { alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: space.xs },
+  cancelText: { color: colors.muted, fontSize: 15 },
   footer: { padding: space.md, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.card },
 });

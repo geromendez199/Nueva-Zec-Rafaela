@@ -14,6 +14,7 @@ export default function Account() {
   const profile = useProfile();
 
   const rows: Row[] = [
+    { icon: 'person-outline', label: 'Editar mis datos', onPress: () => router.push('/edit-profile') },
     { icon: 'car-outline', label: 'Mis vehículos', onPress: () => router.push('/vehicles') },
     { icon: 'receipt-outline', label: 'Movimientos', onPress: () => router.push('/movimientos') },
     { icon: 'help-circle-outline', label: 'Ayuda y contacto', onPress: () => Linking.openURL('https://www.rafaela.gob.ar') },
@@ -40,6 +41,9 @@ export default function Account() {
             <Txt style={s.email}>{session?.user.email ?? ''}</Txt>
             {profile.data?.dni ? <Txt style={s.email}>DNI {profile.data.dni}</Txt> : null}
           </View>
+          <Pressable onPress={() => router.push('/edit-profile')} hitSlop={12} style={s.editBtn} accessibilityRole="button" accessibilityLabel="Editar mis datos">
+            <Ionicons name="create-outline" size={20} color={colors.primary} />
+          </Pressable>
         </Card>
 
         <Card style={{ padding: 0, overflow: 'hidden' }}>
@@ -70,6 +74,7 @@ const s = StyleSheet.create({
   avatarText: { color: colors.white, fontSize: 24 },
   name: { fontSize: 18 },
   email: { color: colors.muted, fontSize: 13, marginTop: 1 },
+  editBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: space.md },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
   rowLabel: { flex: 1, fontSize: 16, color: colors.text },
