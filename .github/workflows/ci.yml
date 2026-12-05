@@ -84,6 +84,7 @@ jobs:
       - name: Smoke test register-citizen (Edge Function contra Postgres real)
         env:
           DENO_BIN: deno
+          DENO_NO_PACKAGE_JSON: "1"
         run: |
           npm install --prefix "$RUNNER_TEMP/pgmod" --no-save pg@8
           # Precalienta la caché de Deno (dependencias npm de la función) para que el arranque sea estable.

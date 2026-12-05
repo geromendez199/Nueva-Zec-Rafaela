@@ -5,6 +5,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 DENO_BIN="${DENO_BIN:-deno}"
+# Sin package.json de la raíz: Deno no debe pasar a modo node_modules administrado (falla sin node_modules).
+export DENO_NO_PACKAGE_JSON=1
 SMOKE_DB="${SMOKE_DB:-zec_smoke}"
 export PGHOST="${PGHOST:-/tmp}" PGPORT="${PGPORT:-54329}" PGUSER="${PGUSER:-postgres}"
 export SUPABASE_URL="http://localhost:54400" SUPABASE_SERVICE_ROLE_KEY="smoke-service-key" IP_HASH_SALT="smoke-salt"
