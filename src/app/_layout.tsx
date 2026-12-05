@@ -16,6 +16,7 @@ import {
   Montserrat_900Black,
 } from '@expo-google-fonts/montserrat';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { missingEnv, supabaseConfigured } from '@/lib/supabase';
 import { useProfile, useRealtimeSync } from '@/lib/queries';
 import { colors } from '@/lib/theme';
 
@@ -46,6 +47,24 @@ const eb = StyleSheet.create({
   btn: { marginTop: 12, backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 },
   btnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   dev: { marginTop: 16, fontSize: 12, color: colors.danger, textAlign: 'center' },
+});
+
+// Despliegue sin variables de Supabase: avisamos en vez de mostrar una pantalla en blanco.
+function ConfigMissing({ names }: { names: string[] }) {
+  return (
+    <View style={cfg.root} accessibilityRole="alert">
+      <Text style={cfg.title}>La app no está configurada</Text>
+      <Text style={cfg.msg}>Falta configurar el acceso a la base de datos. Avisá al equipo técnico.</Text>
+      <Text style={cfg.names}>{names.join('\n')}</Text>
+    </View>
+  );
+}
+
+const cfg = StyleSheet.create({
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg, gap: 10 },
+  title: { fontSize: 20, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  msg: { fontSize: 15, color: colors.muted, textAlign: 'center', maxWidth: 320 },
+  names: { marginTop: 8, fontSize: 12, color: colors.danger, textAlign: 'center' },
 });
 
 function Navigator() {
@@ -114,6 +133,14 @@ export default function RootLayout() {
 
   // No bloqueamos la app si las fuentes fallan (evita pantalla en blanco en web).
   if (!ready) return null;
+
+  if (!supabaseConfigured) {
+    return (
+      <SafeAreaProvider>
+        <ConfigMissing names={missingEnv} />
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

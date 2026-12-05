@@ -17,9 +17,16 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 - ✅ Documentación institucional (`docs/`, AUDIT, CHANGELOG, este plan).
 
 ## Pasada 2 (hecho)
-- ✅ Tests unitarios versionados (`npm test`, 20/20).
+- ✅ Tests unitarios versionados (`npm test`, 40/40 tras la auditoría: cobro, formato, patentes, duración y hora, validación de alta y configuración).
 - ✅ Splash/ícono con paleta de Rafaela; README corregido.
 - ✅ Build web y typecheck verificados.
+
+## Auditoría técnica (fase 2)
+- ✅ CI en cada PR (`.github/workflows/ci.yml`): `npm ci`, lint, typecheck, tests, expo-doctor y export web.
+- ✅ Sin variables de Supabase, la app muestra un aviso con los nombres faltantes en lugar de pantalla en blanco (`src/lib/env.ts`, `src/lib/supabase.ts`, `src/app/_layout.tsx`). Verificado en navegador.
+- ✅ Accesibilidad: axe (WCAG 2.0/2.1/2.2 A y AA) sin violaciones en login, registro, inicio, movimientos, estacionar, cargar saldo, vehículos, cuenta y editar datos. Se corrigieron roles de la barra de tabs y del ingreso de box. Pendiente: pantallas de inspector, onboarding y admin web (no se escanearon) y pruebas en viewport móvil.
+- ✅ Tests de duración, hora y validación de entorno (40/40).
+- ⛔ Quitar `expo-constants`: descartado. `expo-doctor` lo exige como peer dependency de un módulo nativo.
 
 ## Pendiente técnico (sin credenciales)
 - ◻ Portar tests SQL y E2E de /tmp al repo, sin credenciales.
@@ -37,7 +44,8 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 - ◻ Padrón real de boxes/zonas (reemplazar los de prueba) y confirmación de tarifa.
 - ◻ Publicación en tiendas (Apple/Google) vía EAS con cuentas del municipio.
 - ◻ Autorización de uso del escudo/logo oficial de Rafaela.
-- ◻ CI/CD con lint + typecheck + tests por PR.
+- ✅ CI/CD por PR (`.github/workflows/ci.yml`): lint, typecheck, tests, expo-doctor y export web.
+- ◻ Sumar los tests SQL (`npm run test:sql`) al CI, con un servicio Postgres.
 - ◻ Auditoría WCAG AA completa con herramienta automática + revisión manual asistida.
 - ◻ Revisión jurídica de privacidad (Ley 25.326) antes de producción.
 

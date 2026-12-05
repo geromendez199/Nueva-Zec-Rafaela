@@ -1,5 +1,6 @@
 import { AppState, Platform } from 'react-native';
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
+import { missingSupabaseEnv } from '@/lib/env';
 
 // En nativo necesitamos un storage persistente; expo-sqlite instala un `localStorage`.
 // En web el navegador ya tiene window.localStorage, así que no importamos el shim
@@ -9,14 +10,19 @@ if (Platform.OS !== 'web') {
   require('expo-sqlite/localStorage/install');
 }
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// Las variables se leen literales para que Expo las incruste en el bundle.
+const env = {
+  EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+};
 
-if (!supabaseUrl || !supabasePublishableKey) {
-  throw new Error(
-    'Faltan EXPO_PUBLIC_SUPABASE_URL y/o EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Copiá .env.example a .env y completalas.'
-  );
-}
+export const missingEnv = missingSupabaseEnv(env);
+export const supabaseConfigured = missingEnv.length === 0;
+
+// Sin configuración no lanzamos excepción al importar (eso dejaba la web en blanco).
+// Usamos un destino inválido y RootLayout muestra un aviso en lugar de la app: no hay llamadas.
+const supabaseUrl = env.EXPO_PUBLIC_SUPABASE_URL?.trim() || 'https://not-configured.invalid';
+const supabasePublishableKey = env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || 'not-configured';
 
 const storage: SupportedStorage | undefined =
   Platform.OS === 'web'

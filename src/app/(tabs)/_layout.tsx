@@ -8,8 +8,9 @@ import { colors, glass } from '@/lib/theme';
 function CenterButton() {
   return (
     <View style={s.centerWrap} pointerEvents="box-none">
+      {/* Es una pestaña del tablist de Tabs: su rol debe ser "tab" para que la barra sea válida. */}
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole="tab"
         accessibilityLabel="Estacionar"
         onPress={() => router.push('/parking')}
         style={({ pressed }) => [s.center, pressed && { transform: [{ scale: 0.96 }] }]}

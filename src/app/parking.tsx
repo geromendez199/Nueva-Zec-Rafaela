@@ -73,7 +73,7 @@ export default function Parking() {
         <Txt style={s.hint}>Mirá el número pintado en el cordón de tu lugar</Txt>
 
         {/* Entrada del box */}
-        <Pressable onPress={() => inputRef.current?.focus()} style={s.cells} accessibilityLabel="Ingresar número de box">
+        <Pressable onPress={() => inputRef.current?.focus()} style={s.cells} accessibilityRole="group" accessibilityLabel="Número de box">
           {Array.from({ length: BOX_LEN }).map((_, i) => {
             const char = box[i];
             const isCursor = i === box.length;
@@ -91,6 +91,7 @@ export default function Parking() {
           keyboardType="number-pad"
           autoFocus
           maxLength={BOX_LEN}
+          accessibilityLabel="Número de box"
           style={s.hiddenInput}
           caretHidden
         />

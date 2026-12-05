@@ -56,7 +56,7 @@ boxes, sesiones de estacionamiento, infracciones, auditoría.
 - ✅ TypeScript estricto, `tsc --noEmit` sin errores.
 - ✅ Build de producción reproducible (Expo export) + deploy en Vercel desde Git.
 - ✅ `.env.example`; sin secretos versionados (`.gitignore` cubre `.env*`).
-- ◻ **P2** CI/CD con checks automáticos (lint + typecheck + tests) en cada PR — recomendado.
+- ✅ **P2** CI/CD con checks automáticos en cada PR (`.github/workflows/ci.yml`: lint, typecheck, tests, expo-doctor, export web). Pendiente: sumar los tests SQL.
 
 ## Verificaciones ejecutadas (evidencia)
 - Backend E2E (SQL, transacción revertida): **24 asserts PASS** en total entre cobro por minuto, RLS, idempotencia, auto-corte, auth DNI/código, auditoría.
@@ -70,5 +70,6 @@ boxes, sesiones de estacionamiento, infracciones, auditoría.
 - ✅ Color de splash e ícono adaptativo alineado a la paleta de Rafaela (`#FBB600`); README corregido (ya no dice "violeta").
 - ✅ Búsqueda de secretos versionados: sólo placeholders (`xxx`). `.env` no está en git.
 - ◻ **NO VERIFICADO / NO VERSIONADO**: los tests SQL (24 asserts) y E2E Playwright de la pasada previa viven en `/tmp`, fuera del repo. Deben portarse sin credenciales antes de declararlos parte de la suite.
-- ◻ **NO VERIFICADO**: lint (no hay configuración de ESLint en el repo), axe/WCAG, Lighthouse, pruebas en dispositivo.
+- ✅ Lint: `eslint.config.js` presente; `npm run lint` sin errores ni warnings.
+- ◻ **NO VERIFICADO**: axe/WCAG, Lighthouse, pruebas en dispositivo.
 - ◻ **Recomendación**: la contraseña de admin se compartió en una conversación; rotarla en Supabase Auth antes de cualquier piloto.
