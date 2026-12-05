@@ -9,15 +9,28 @@ SMOKE_DB="${SMOKE_DB:-zec_smoke}"
 export PGHOST="${PGHOST:-/tmp}" PGPORT="${PGPORT:-54329}" PGUSER="${PGUSER:-postgres}"
 export SUPABASE_URL="http://localhost:54400" SUPABASE_SERVICE_ROLE_KEY="smoke-service-key" IP_HASH_SALT="smoke-salt"
 PSQL="psql -v ON_ERROR_STOP=1 -tA -d $SMOKE_DB"
+export SMOKE_DB
 
-node "$ROOT/supabase/tests/smoke/fake-postgrest.cjs" >/tmp/smoke-rest.log 2>&1 & REST=$!
-"$DENO_BIN" run --allow-net --allow-env --allow-read --no-prompt "$ROOT/supabase/functions/register-citizen/index.ts" >/tmp/smoke-fn.log 2>&1 & FN=$!
-trap 'kill $REST $FN 2>/dev/null || true' EXIT
+# Base fresca con stubs de Supabase y todas las migraciones (los conteos del smoke dependen de esto).
+psql -v ON_ERROR_STOP=1 -q -d postgres -c "drop database if exists $SMOKE_DB;" -c "create database $SMOKE_DB;"
+psql -v ON_ERROR_STOP=1 -q -d "$SMOKE_DB" -f "$ROOT/supabase/tests/local/stubs.sql" >/dev/null 2>&1
+HAS_CRON=$(psql -tA -d "$SMOKE_DB" -c "select count(*) from pg_available_extensions where name='pg_cron';")
+TMP="$(mktemp -d)"
+for f in "$ROOT"/supabase/migrations/*.sql; do
+  out="$TMP/$(basename "$f")"
+  if [ "$HAS_CRON" = "0" ]; then grep -v -E "^create extension if not exists pg_cron|^select cron\.schedule" "$f" > "$out"; else cp "$f" "$out"; fi
+  psql -v ON_ERROR_STOP=1 -q -d "$SMOKE_DB" -f "$out" >/dev/null
+done
+rm -rf "$TMP"
+
+node "$ROOT/supabase/tests/smoke/fake-postgrest.cjs" >"${RUNNER_TEMP:-/tmp}/smoke-rest.log" 2>&1 & REST=$!
+"$DENO_BIN" run --allow-net --allow-env --allow-read --no-prompt "$ROOT/supabase/functions/register-citizen/index.ts" >"${RUNNER_TEMP:-/tmp}/smoke-fn.log" 2>&1 & FN=$!
+trap 'kill $REST $FN 2>/dev/null || true; psql -q -d postgres -c "drop database if exists $SMOKE_DB;" >/dev/null 2>&1 || true' EXIT
 sleep 6
 
 FAILS=0
 post() { # ip body -> imprime "STATUS BODY"
-  curl -s -o /tmp/smoke-body.json -w "%{http_code}" -X POST http://localhost:8000 \
+  curl -s -o "${RUNNER_TEMP:-/tmp}/smoke-body.json" -w "%{http_code}" -X POST http://localhost:8000 \
     -H "Content-Type: application/json" -H "X-Forwarded-For: $1" -d "$2"
 }
 body() { printf '{"dni":"%s","password":"clave123","fullName":"Vecino %s","phone":"3411234567","plate":"%s"}' "$1" "$1" "$2"; }

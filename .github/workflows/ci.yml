@@ -72,3 +72,18 @@ jobs:
 
       - name: Suite SQL (migraciones + reglas de negocio, con rollback)
         run: bash supabase/tests/local/run.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Smoke test register-citizen (Edge Function contra Postgres real)
+        env:
+          DENO_BIN: deno
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pgmod" --no-save pg@8
+          NODE_PATH="$RUNNER_TEMP/pgmod/node_modules" bash supabase/tests/smoke/register-citizen.sh

@@ -47,6 +47,7 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 - ◻ Autorización de uso del escudo/logo oficial de Rafaela.
 - ✅ CI/CD por PR (`.github/workflows/ci.yml`): lint, typecheck, tests, expo-doctor y export web.
 - ✅ Tests SQL en CI (job `sql`, servicio Postgres 16): 66 asserts OK.
+- ✅ Smoke test de `register-citizen` en CI (Deno + Postgres real): límite por IP, duplicados, validación y hash de IP. 10/10 OK. Crea y borra su propia base.
 - ◻ Auditoría WCAG AA completa con herramienta automática + revisión manual asistida.
 - ◻ Revisión jurídica de privacidad (Ley 25.326) antes de producción.
 

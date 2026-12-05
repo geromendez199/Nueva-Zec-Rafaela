@@ -4,7 +4,14 @@
 const http = require('http');
 const { Client } = require('pg');
 const PORT = 54400;
-const pgc = () => new Client({ host: '/tmp', port: 54329, user: 'postgres', database: 'zec_smoke' });
+// Conexión desde el entorno (PGHOST/PGPORT/PGUSER/PGPASSWORD); la base la fija el script de smoke.
+const pgc = () => new Client({
+  host: process.env.PGHOST || '/tmp',
+  port: Number(process.env.PGPORT || 54329),
+  user: process.env.PGUSER || 'postgres',
+  password: process.env.PGPASSWORD || undefined,
+  database: process.env.SMOKE_DB || 'zec_smoke',
+});
 const readBody = (req) => new Promise((res) => { let d = ''; req.on('data', (c) => (d += c)); req.on('end', () => res(d)); });
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
