@@ -315,7 +315,7 @@ export function useAdminVerifiers() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_list_verifiers');
       if (error) throw new Error(error.message);
-      return (data ?? []) as { id: string; full_name: string | null; access_code: string | null; created_at: string; disabled_at: string | null }[];
+      return (data ?? []) as { id: string; full_name: string | null; created_at: string; disabled_at: string | null }[];
     },
   });
 }

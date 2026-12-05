@@ -206,9 +206,13 @@ select pg_temp.check('el listado muestra el estado deshabilitada',
   (select disabled_at is not null from public.admin_list_verifiers() where full_name = 'Verificadora Renombrada'));
 select public.admin_set_verifier_active(current_setting('t.vid')::uuid, true);
 reset role;
-select pg_temp.check('habilitar levanta el bloqueo y conserva el código',
-  (select p.disabled_at is null and u.banned_until is null and p.access_code is not null
+select pg_temp.check('habilitar levanta el bloqueo y conserva la contraseña del código',
+  (select p.disabled_at is null and u.banned_until is null and u.encrypted_password is not null
      from public.profiles p join auth.users u on u.id = p.id where p.full_name = 'Verificadora Renombrada'));
+
+-- Los códigos de verificadora no se guardan en texto plano en la base.
+select pg_temp.check('profiles no tiene columna access_code',
+  not exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='access_code'));
 
 -- Una infracción registrada por la verificadora debe sobrevivir a su baja.
 insert into public.infractions (plate, box_code, inspector_id, observations, had_active_session)

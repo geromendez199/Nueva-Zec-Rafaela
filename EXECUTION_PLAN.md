@@ -46,7 +46,8 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 - ◻ Publicación en tiendas (Apple/Google) vía EAS con cuentas del municipio.
 - ◻ Autorización de uso del escudo/logo oficial de Rafaela.
 - ✅ CI/CD por PR (`.github/workflows/ci.yml`): lint, typecheck, tests, expo-doctor y export web.
-- ✅ Tests SQL en CI (job `sql`, servicio Postgres 16): 66 asserts OK.
+- ✅ Tests SQL en CI (job `sql`, servicio Postgres 16): 67 asserts OK.
+- ✅ Códigos de verificadora fuera de la base (migración `20261205000000`): la columna `access_code` se eliminó; el código se muestra una sola vez al crear o regenerar.
 - ✅ Smoke test de `register-citizen` en CI (Deno + Postgres real): límite por IP, duplicados, validación y hash de IP. 10/10 OK. Crea y borra su propia base.
 - ◻ Auditoría WCAG AA completa con herramienta automática + revisión manual asistida.
 - ◻ Revisión jurídica de privacidad (Ley 25.326) antes de producción.

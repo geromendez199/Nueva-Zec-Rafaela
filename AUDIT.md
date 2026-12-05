@@ -25,7 +25,7 @@ boxes, sesiones de estacionamiento, infracciones, auditoría.
 - ✅ **P1** Throttle de registro **global** eliminado (migración 050000): permitía bloquear el alta de todos los vecinos. Verificado por test de regresión (`supabase/tests`).
 - ◻ **P1 (bloqueante)** Altas sin límite por origen: implementado en la Edge Function `register-citizen` (5 por hora por IP) y `register_citizen` cerrado a `anon`. Probado en local con Deno + PostgreSQL 16 (`npm run test:smoke`, 10 aserciones). **Pendiente**: desplegar en Supabase y probar contra la plataforma real; no hay staging disponible (límite de proyectos gratuitos de la cuenta).
 - ✅ **P2** `signup_log` eliminada (sólo guardaba marcas de tiempo del throttle retirado).
-- ◻ **P2** Código de verificadora guardado en texto plano en `profiles.access_code` (el admin debe verlo para entregarlo). Evaluar hash + mostrarlo sólo al generarlo.
+- ✅ **P2** Código de verificadora ya no se guarda: la columna `profiles.access_code` se eliminó (migración `20261205000000`). El código se muestra una sola vez al crear o regenerar; la contraseña queda hasheada en `auth.users`.
 - ✅ **P2** Unicidad por DNI.
 - ✅ **P3** `search_path` fijo en todas las funciones (incluye `extensions` para pgcrypto).
 - ◻ **P1 (externo)** Habilitar *Leaked Password Protection* (HIBP) en Supabase Auth — toggle de dashboard.

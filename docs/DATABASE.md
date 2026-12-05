@@ -16,7 +16,7 @@ erDiagram
 ```
 
 - **app_config** — tarifa y parámetros (`price_per_hour_cents`, mínimos, `auto_end_minutes`, topes). Fila única.
-- **profiles** — `id` (= `auth.users.id`), `full_name`, `dni`, `phone`, `role` (`user`/`inspector`/`admin`), `onboarded`, `access_code` (verificadoras).
+- **profiles** — `id` (= `auth.users.id`), `full_name`, `dni`, `phone`, `role` (`user`/`inspector`/`admin`), `onboarded`. Las verificadoras no guardan código: la contraseña (igual al código) está hasheada en `auth.users`.
 - **vehicles** — `user_id`, `plate` (constraint de formato AR: ABC123 / AB123CD / motos), único por usuario.
 - **parking_boxes** — `code` (1–4 dígitos), `zone`, `active`.
 - **wallets** — `user_id`, `balance_cents` (≥ 0).

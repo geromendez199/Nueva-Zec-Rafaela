@@ -194,7 +194,7 @@ function Verificadoras() {
   const regenerate = (v: Verifier) =>
     Alert.alert('Regenerar código', 'El código anterior dejará de funcionar. ¿Continuar?', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Regenerar', onPress: () => regen.mutate(v.id, { onSuccess: (c) => Alert.alert('Nuevo código', c), onError: (e) => Alert.alert('Error', e.message) }) },
+      { text: 'Regenerar', onPress: () => regen.mutate(v.id, { onSuccess: (c) => copy(c), onError: (e) => Alert.alert('Error', e.message) }) },
     ]);
 
   const copy = (code: string) => {
@@ -241,9 +241,7 @@ function Verificadoras() {
                     <Txt weight="semibold" style={s.badgeText}>{active ? 'Activa' : 'Deshabilitada'}</Txt>
                   </View>
                 </View>
-                <Pressable onPress={() => v.access_code && copy(v.access_code)}>
-                  <Txt weight="bold" style={s.code}>{v.access_code ?? '—'}</Txt>
-                </Pressable>
+                <Txt style={s.codeHint}>Código no visible · si lo perdiste, regeneralo</Txt>
               </View>
               <Pressable style={s.regen} onPress={() => regenerate(v)} accessibilityLabel="Regenerar código">
                 <Ionicons name="refresh" size={18} color={colors.primary} />
@@ -325,6 +323,7 @@ const s = StyleSheet.create({
   addBtn: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', height: 50, borderRadius: radius.pill, backgroundColor: colors.primary },
   vItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   code: { fontSize: 16, color: colors.accent, letterSpacing: 1, fontFamily: font.bold, marginTop: 2 },
+  codeHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
   regen: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, minHeight: 240, padding: space.xl, alignItems: 'center', justifyContent: 'center' },
 });
