@@ -24,8 +24,9 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 ## Auditoría técnica (fase 2)
 - ✅ CI en cada PR (`.github/workflows/ci.yml`): `npm ci`, lint, typecheck, tests, expo-doctor y export web.
 - ✅ Sin variables de Supabase, la app muestra un aviso con los nombres faltantes en lugar de pantalla en blanco (`src/lib/env.ts`, `src/lib/supabase.ts`, `src/app/_layout.tsx`). Verificado en navegador.
-- ✅ Accesibilidad: axe (WCAG 2.0/2.1/2.2 A y AA) sin violaciones en login, registro, inicio, movimientos, estacionar, cargar saldo, vehículos, cuenta y editar datos. Se corrigieron roles de la barra de tabs y del ingreso de box. Pendiente: pantallas de inspector, onboarding y admin web (no se escanearon) y pruebas en viewport móvil.
+- ✅ Accesibilidad: axe (WCAG 2.0/2.1/2.2 A y AA) sin violaciones en login, registro, inicio, movimientos, estacionar, cargar saldo, vehículos, cuenta y editar datos. Se corrigieron roles de la barra de tabs y del ingreso de box. También sin violaciones con viewport de iPhone 15. Pendiente: pantallas de inspector, onboarding y admin web (no se escanearon).
 - ✅ Tests de duración, hora y validación de entorno (40/40).
+- ✅ Vulnerabilidades moderadas de producción (minimatch vía `@expo/fingerprint`): override anidado a `minimatch@11.0.10`. `npm audit --omit=dev`: 0. Verificado ejecutando el fingerprint del proyecto.
 - ⛔ Quitar `expo-constants`: descartado. `expo-doctor` lo exige como peer dependency de un módulo nativo.
 
 ## Pendiente técnico (sin credenciales)
@@ -45,7 +46,7 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 - ◻ Publicación en tiendas (Apple/Google) vía EAS con cuentas del municipio.
 - ◻ Autorización de uso del escudo/logo oficial de Rafaela.
 - ✅ CI/CD por PR (`.github/workflows/ci.yml`): lint, typecheck, tests, expo-doctor y export web.
-- ◻ Sumar los tests SQL (`npm run test:sql`) al CI, con un servicio Postgres.
+- ✅ Tests SQL en CI (job `sql`, servicio Postgres 16): 66 asserts OK.
 - ◻ Auditoría WCAG AA completa con herramienta automática + revisión manual asistida.
 - ◻ Revisión jurídica de privacidad (Ley 25.326) antes de producción.
 

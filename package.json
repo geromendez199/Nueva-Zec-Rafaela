@@ -52,5 +52,10 @@
     "test:sql": "bash supabase/tests/local/run.sh",
     "test:smoke": "bash supabase/tests/smoke/register-citizen.sh"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.10"
+    }
+  }
 }

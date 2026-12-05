@@ -56,7 +56,7 @@ boxes, sesiones de estacionamiento, infracciones, auditoría.
 - ✅ TypeScript estricto, `tsc --noEmit` sin errores.
 - ✅ Build de producción reproducible (Expo export) + deploy en Vercel desde Git.
 - ✅ `.env.example`; sin secretos versionados (`.gitignore` cubre `.env*`).
-- ✅ **P2** CI/CD con checks automáticos en cada PR (`.github/workflows/ci.yml`: lint, typecheck, tests, expo-doctor, export web). Pendiente: sumar los tests SQL.
+- ✅ **P2** CI/CD con checks automáticos en cada PR (`.github/workflows/ci.yml`: lint, typecheck, tests, expo-doctor, export web). Tests SQL incluidos en el job `sql`.
 
 ## Verificaciones ejecutadas (evidencia)
 - Backend E2E (SQL, transacción revertida): **24 asserts PASS** en total entre cobro por minuto, RLS, idempotencia, auto-corte, auth DNI/código, auditoría.
