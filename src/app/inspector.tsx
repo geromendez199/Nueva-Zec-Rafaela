@@ -43,7 +43,7 @@ export default function Inspector() {
         </Pressable>
       </View>
 
-      <View style={s.tabs}>
+      <View style={s.tabs} accessibilityRole="tablist">
         {([['plate', 'Patente', 'car-outline'], ['box', 'Box', 'grid-outline'], ['mine', 'Mis infracciones', 'document-text-outline']] as const).map(([k, label, icon]) => (
           <Pressable key={k} onPress={() => setTab(k)} style={[s.tab, tab === k && s.tabOn]} accessibilityRole="tab">
             <Ionicons name={icon} size={16} color={tab === k ? colors.white : colors.text} />
@@ -294,7 +294,7 @@ const s = StyleSheet.create({
   topTitle: { fontSize: 22, color: colors.text },
   topSub: { fontSize: 13, color: colors.muted },
   logout: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.dangerSoft },
-  logoutText: { color: colors.danger, fontSize: 14 },
+  logoutText: { color: colors.dangerText, fontSize: 14 },
   tabs: { flexDirection: 'row', gap: 8, marginBottom: space.sm },
   tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 6, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
   tabOn: { backgroundColor: colors.primary },

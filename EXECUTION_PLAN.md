@@ -24,7 +24,7 @@ Estado vivo del trabajo de transformación a nivel production-ready. ✅ hecho �
 ## Auditoría técnica (fase 2)
 - ✅ CI en cada PR (`.github/workflows/ci.yml`): `npm ci`, lint, typecheck, tests, expo-doctor y export web.
 - ✅ Sin variables de Supabase, la app muestra un aviso con los nombres faltantes en lugar de pantalla en blanco (`src/lib/env.ts`, `src/lib/supabase.ts`, `src/app/_layout.tsx`). Verificado en navegador.
-- ✅ Accesibilidad: axe (WCAG 2.0/2.1/2.2 A y AA) sin violaciones en login, registro, inicio, movimientos, estacionar, cargar saldo, vehículos, cuenta y editar datos. Se corrigieron roles de la barra de tabs y del ingreso de box. También sin violaciones con viewport de iPhone 15. Pendiente: pantallas de inspector, onboarding y admin web (no se escanearon).
+- ✅ Accesibilidad: axe (WCAG 2.0/2.1/2.2 A y AA) sin violaciones en login, registro, inicio, movimientos, estacionar, cargar saldo, vehículos, cuenta y editar datos. Se corrigieron roles de la barra de tabs y del ingreso de box. También sin violaciones con viewport de iPhone 15. Inspector (Patente, Box, Mis infracciones) y onboarding también sin violaciones, en escritorio y móvil, tras corregir el rol `tablist` de las pestañas y el contraste del botón Salir (`dangerText`). Pendiente: pantalla admin web (no se escaneó).
 - ✅ Tests de duración, hora y validación de entorno (40/40).
 - ✅ Vulnerabilidades moderadas de producción (minimatch vía `@expo/fingerprint`): override anidado a `minimatch@11.0.10`. `npm audit --omit=dev`: 0. Verificado ejecutando el fingerprint del proyecto.
 - ⛔ Quitar `expo-constants`: descartado. `expo-doctor` lo exige como peer dependency de un módulo nativo.

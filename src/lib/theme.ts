@@ -20,6 +20,7 @@ export const colors = {
   success: '#2E9E4B', // verde del isotipo
   successSoft: '#E6F5E9',
   danger: '#EF5342', // rojo del isotipo
+  dangerText: '#B42318', // rojo para TEXTO sobre fondos claros (contraste ≥ 4.5:1 sobre dangerSoft)
   dangerSoft: '#FDEBE9',
   white: '#FFFFFF',
   // Acentos del isotipo de Rafaela
