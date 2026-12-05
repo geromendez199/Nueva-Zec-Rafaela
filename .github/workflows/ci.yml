@@ -86,4 +86,6 @@ jobs:
           DENO_BIN: deno
         run: |
           npm install --prefix "$RUNNER_TEMP/pgmod" --no-save pg@8
+          # Precalienta la caché de Deno (dependencias npm de la función) para que el arranque sea estable.
+          deno cache supabase/functions/register-citizen/index.ts
           NODE_PATH="$RUNNER_TEMP/pgmod/node_modules" bash supabase/tests/smoke/register-citizen.sh

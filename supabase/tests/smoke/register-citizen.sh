@@ -23,14 +23,28 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
 done
 rm -rf "$TMP"
 
-node "$ROOT/supabase/tests/smoke/fake-postgrest.cjs" >"${RUNNER_TEMP:-/tmp}/smoke-rest.log" 2>&1 & REST=$!
-"$DENO_BIN" run --allow-net --allow-env --allow-read --no-prompt "$ROOT/supabase/functions/register-citizen/index.ts" >"${RUNNER_TEMP:-/tmp}/smoke-fn.log" 2>&1 & FN=$!
+LOG_REST="${RUNNER_TEMP:-/tmp}/smoke-rest.log"
+LOG_FN="${RUNNER_TEMP:-/tmp}/smoke-fn.log"
+node "$ROOT/supabase/tests/smoke/fake-postgrest.cjs" >"$LOG_REST" 2>&1 & REST=$!
+"$DENO_BIN" run --allow-net --allow-env --allow-read --no-prompt "$ROOT/supabase/functions/register-citizen/index.ts" >"$LOG_FN" 2>&1 & FN=$!
 trap 'kill $REST $FN 2>/dev/null || true; psql -q -d postgres -c "drop database if exists $SMOKE_DB;" >/dev/null 2>&1 || true' EXIT
-sleep 6
+
+# Esperar a que ambos servicios respondan (el primer arranque de Deno descarga dependencias npm).
+wait_port() { # url -> 0 si responde algo (cualquier código HTTP), 1 si no responde a tiempo
+  local code
+  for _ in $(seq 1 240); do
+    code=$(curl -s --max-time 3 -o /dev/null -w "%{http_code}" "$1" || true)
+    if [ "$code" != "000" ] && [ -n "$code" ]; then return 0; fi
+    sleep 0.5
+  done
+  return 1
+}
+if ! wait_port http://localhost:54400/; then echo "fake-postgrest no respondió"; cat "$LOG_REST"; exit 1; fi
+if ! wait_port http://localhost:8000/; then echo "register-citizen no respondió"; cat "$LOG_FN"; exit 1; fi
 
 FAILS=0
 post() { # ip body -> imprime "STATUS BODY"
-  curl -s -o "${RUNNER_TEMP:-/tmp}/smoke-body.json" -w "%{http_code}" -X POST http://localhost:8000 \
+  curl -s --max-time 10 -o "${RUNNER_TEMP:-/tmp}/smoke-body.json" -w "%{http_code}" -X POST http://localhost:8000 \
     -H "Content-Type: application/json" -H "X-Forwarded-For: $1" -d "$2"
 }
 body() { printf '{"dni":"%s","password":"clave123","fullName":"Vecino %s","phone":"3411234567","plate":"%s"}' "$1" "$1" "$2"; }
@@ -51,4 +65,4 @@ expect "hash de IP con formato SHA-256" 1 "$($PSQL -c "select bool_and(ip_hash ~
 expect "ninguna IP guardada en claro" 0 "$($PSQL -c "select count(*) from public.signup_attempts where ip_hash in ('$IP1','$IP2');")"
 
 echo "----"
-if [ "$FAILS" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FALLÓ: $FAILS"; exit 1; fi
+if [ "$FAILS" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FALLÓ: $FAILS"; echo "--- log de la función:"; cat "$LOG_FN"; echo "--- log del REST de prueba:"; cat "$LOG_REST"; exit 1; fi
